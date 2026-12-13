@@ -1,0 +1,154 @@
+# CI نیک‌یار — فعال از 2026-12-13 با تأیید سعید.
+# همه‌ی فرمان‌ها از README و package.json خود پروژه‌اند و در ممیزی A1 واقعاً
+# اجرا شده‌اند: pytest روی SQLite و PostgreSQL 16، ruff، makemigrations --check،
+# typecheck، oxlint، vitest. تست مرورگر روی محیط محلی محدود عمدتاً به‌علت کندی
+# قرمز شد و نمونه‌های بازاجراشده‌ی سریالی سبز شدند؛ پس جاب e2e فعلاً فقط گزارش
+# می‌دهد تا اولین اجرای سبز در CI.
+#
+# نکته‌های طراحی:
+# - venv باید در ریشه‌ی ریپو باشد، چون frontend/e2e/start-backend.mjs پایتون را از
+#   ../.venv/bin/python نسبت به backend پیدا می‌کند.
+# - oxlint فعلاً ۶۵ هشدار دارد ولی بدون خطا تمام می‌شود؛ تا پاک‌سازی آن‌ها
+#   --deny-warnings گذاشته نشده تا CI از روز اول قرمز نباشد.
+# - دو تست TestAlerts به فضای دیسک واقعی وابسته‌اند (نقص ایزوله‌سازی، یافته‌ی A1).
+#   دیسک رانرهای GitHub بزرگ است و آن دو تست آنجا سبز می‌شوند؛ CI این نقص خاص را
+#   نمی‌گیرد، اصلاحش (mock کردن فضای دیسک) بسته‌ی جداگانه‌ای است.
+# - گذرواژه‌ی PostgreSQL زیر فقط برای سرویس موقت CI است، راز واقعی نیست.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-sqlite:
+    name: Backend (SQLite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r backend/requirements-dev.txt
+      - name: Ruff (lint + format)
+        working-directory: backend
+        run: |
+          ../.venv/bin/ruff check .
+          ../.venv/bin/ruff format --check .
+      - name: Migration drift check
+        working-directory: backend
+        run: ../.venv/bin/python manage.py makemigrations --check --dry-run
+      - name: Pytest (SQLite)
+        working-directory: backend
+        run: ../.venv/bin/python -m pytest
+
+  backend-postgres:
+    name: Backend (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: nikyar
+          POSTGRES_USER: nikyar
+          POSTGRES_PASSWORD: nikyar-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NIKYAR_DB_ENGINE: postgres
+      NIKYAR_DB_NAME: nikyar
+      NIKYAR_DB_USER: nikyar
+      NIKYAR_DB_PASSWORD: nikyar-ci-only
+      NIKYAR_DB_HOST: 127.0.0.1
+      NIKYAR_DB_PORT: "5432"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r backend/requirements-dev.txt
+      - name: Pytest (PostgreSQL)
+        working-directory: backend
+        run: ../.venv/bin/python -m pytest
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: Browser tests (Playwright)
+    runs-on: ubuntu-latest
+    # اجرای محلی تست مرورگر (A1) روی محیط محدود عمدتاً به‌علت کندی قرمز شد؛
+    # تا اولین اجرای سبز در CI این جاب فقط گزارش می‌دهد. بعد از آن این خط حذف شود.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend dependencies (venv at repo root, e2e expects it there)
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r backend/requirements-dev.txt
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Playwright tests
+        working-directory: frontend
+        run: npm run e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: frontend/test-results/
+          retention-days: 7
