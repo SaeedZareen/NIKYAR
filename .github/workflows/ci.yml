@@ -152,7 +152,7 @@ jobs:
           name: playwright-traces
           path: frontend/test-results/
           retention-days: 7
-            production-smoke:
+  production-smoke:
     name: Production build smoke (CSP)
     runs-on: ubuntu-latest
     steps:
