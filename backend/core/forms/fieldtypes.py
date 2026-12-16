@@ -3,7 +3,7 @@
 
 هر نوع می‌گوید:
 - چه ویژگی‌هایی (props) در تعریف فرم دارد و هر ویژگی چه مقداری می‌پذیرد؛
-- طرح JSON Schema مقدارش چیست (همین طرح در مرورگر با ajv هم سنجیده می‌شود)؛
+- طرح JSON Schema مقدارش چیست (همین طرح در مرورگر با اعتبارسنج مفسری بدون eval هم سنجیده می‌شود)؛
 - چه بررسی‌هایی فقط در سرور ممکن است (وجود کاربر و واحد، مالکیت فایل، ترتیب بازه‌ی تاریخ).
 
 نوع جدید = یک کلاس با @register؛ موتور (engine.py) و API چیز دیگری لازم ندارند.
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import jdatetime
 
-from core.kernel.validators import fa_digits
+from core.kernel.validators import dangerous_pattern, fa_digits
 
 ID_PATTERN = r"^[a-z][a-z0-9_]{0,39}$"
 OPTION_VALUE_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,39}$"
@@ -211,6 +211,12 @@ class _Text(FieldType):
                 re.compile(props["pattern"])
             except re.error:
                 errors["pattern"] = "الگو درست نیست؛ نمونه: ^P-\\d{5}$"
+            else:
+                if dangerous_pattern(props["pattern"]):
+                    errors["pattern"] = (
+                        "این الگو خطرناک است: تکرار تودرتو یا شاخه‌های هم‌پوشان دارد و بررسی مقدار می‌تواند "
+                        "سامانه را برای همه کند کند. الگو را ساده‌تر بنویسید؛ نمونه: ^P-\\d{5}$"
+                    )
             if props.get("script", "any") != "any":
                 errors["script"] = "«خط نوشتار» با «الگوی دلخواه» با هم نمی‌آیند؛ یکی را بردارید."
             if not props.get("pattern_message"):

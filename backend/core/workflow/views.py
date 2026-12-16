@@ -435,6 +435,7 @@ class TrackTaskSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     title = serializers.CharField()
     candidates = serializers.ListField(child=serializers.CharField())
+    mine = serializers.BooleanField(help_text="کار منتظر خود کاربر است (مثلاً «اصلاح درخواست» پس از بازگشت)")
     due_at = serializers.DateTimeField(allow_null=True)
     overdue = serializers.BooleanField()
 
@@ -654,8 +655,16 @@ class InboxTaskSerializer(serializers.ModelSerializer):
     def get_decision_label(self, obj) -> str:
         if not obj.decision:
             return ""
-        decisions = service.decisions_of(obj)
-        return next((d["label"] for d in decisions if d["value"] == obj.decision), obj.decision)
+        # تعریف فرایند به‌ازای نسخه در همان درخواست کش می‌شود؛ وگرنه هر ردیف کارتابل
+        # یک کوئری نسخه + نسخه‌ی فرم می‌گیرد (N+1 در کارتابل انجام‌شده‌ی ۵۰۰ ردیفی).
+        cache = getattr(self, "_decisions_cache", None)
+        if cache is None:
+            cache = self._decisions_cache = {}
+        key = (obj.request.version_id, obj.element)
+        if key not in cache:
+            version = ProcessVersion.objects.select_related("form_version").get(pk=key[0])
+            cache[key] = service.decisions_for(version, obj.element)
+        return next((d["label"] for d in cache[key] if d["value"] == obj.decision), obj.decision)
 
 
 class TaskDecisionSerializer(serializers.Serializer):
@@ -667,6 +676,7 @@ class TaskDecisionSerializer(serializers.Serializer):
 class TaskVoteSerializer(serializers.Serializer):
     candidate = serializers.CharField()
     decision = serializers.CharField(help_text="برچسب تصمیم؛ خالی یعنی هنوز نظر نداده")
+    comment = serializers.CharField(help_text="یادداشت نظر گیرنده")
     actor = serializers.CharField(help_text="جانشینی که به نیابت نظر داده (خالی اگر خود گیرنده)")
     at = serializers.DateTimeField(allow_null=True)
 
@@ -910,9 +920,10 @@ class QuickActionView(APIView):
 class ManagedRequestSerializer(RequestSerializer):
     unassigned = serializers.SerializerMethodField(help_text="کار منتظر سپرده به مدیران فرایند (بی‌گیرنده)")
     overdue = serializers.SerializerMethodField(help_text="کار منتظری که مهلتش گذشته")
+    stuck = serializers.SerializerMethodField(help_text="گیرکرده: در جریان، بی کار منتظر و بی انتظار زمان‌دار")
 
     class Meta(RequestSerializer.Meta):
-        fields = [*RequestSerializer.Meta.fields, "unassigned", "overdue"]
+        fields = [*RequestSerializer.Meta.fields, "unassigned", "overdue", "stuck"]
         read_only_fields = fields
 
     def get_unassigned(self, obj) -> bool:
@@ -922,11 +933,14 @@ class ManagedRequestSerializer(RequestSerializer):
         now = timezone.now()
         return any(t.status == Task.Status.OPEN and t.due_at and t.due_at <= now for t in obj.tasks.all())
 
+    def get_stuck(self, obj) -> bool:
+        return obj.status == Request.Status.RUNNING and obj.wake_at is None and not any(t.status == Task.Status.OPEN for t in obj.tasks.all())
+
 
 class ManagedRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     """
     «مدیریت درخواست‌ها»: همه‌ی درخواست‌های ثبت‌شده (مجوز workflow.manage) یا درخواست‌های فرایندهایی که کاربر مدیرشان است.
-    فیلتر process، status و problem (unassigned: کار بی‌گیرنده، overdue: دیرکرده)؛ جست‌وجوی شماره، فرایند و درخواست‌دهنده.
+    فیلتر process، status و problem (unassigned: کار بی‌گیرنده، overdue: دیرکرده، stuck: گیرکرده)؛ جست‌وجوی شماره، فرایند و درخواست‌دهنده.
     """
 
     serializer_class = ManagedRequestSerializer
@@ -946,7 +960,7 @@ class ManagedRequestViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             requests = requests.filter(manage.problem_filter(problem)).distinct()
         return requests.order_by("-submitted_at", "-pk")
 
-    @extend_schema(parameters=[OpenApiParameter("problem", str, enum=["unassigned", "overdue"])])
+    @extend_schema(parameters=[OpenApiParameter("problem", str, enum=["unassigned", "overdue", "stuck"])])
     def list(self, request, *args, **kwargs):
         rows = self.filter_queryset(self.get_queryset())[:MANAGE_LIMIT]
         return Response(self.get_serializer(rows, many=True).data)

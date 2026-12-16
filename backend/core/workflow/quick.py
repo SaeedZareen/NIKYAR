@@ -28,9 +28,14 @@ def eligible(decisions: list[dict]) -> list[dict]:
     return [d for d in decisions if d.get("comment") != "required"]
 
 
-def email_links(task: Task, decisions: list[dict]):
-    """تابع متن افزوده‌ی ایمیل هر گیرنده (برای notify(email_extra=...))."""
+def email_links(task: Task, decisions: list[dict], fields: dict | None = None, data: dict | None = None):
+    """تابع متن افزوده‌ی ایمیل هر گیرنده (برای notify(email_extra=...)).
+
+    مرحله‌ای که فیلد الزامیِ پرنشده دارد پیوند یک‌کلیکی نمی‌گیرد؛ انجام‌دهنده باید از کارتابل فیلد را پر کند.
+    """
     choices = eligible(decisions)
+    if any(mode == "required" and not (data or {}).get(fid) for fid, mode in (fields or {}).items()):
+        choices = []
 
     def extra(user) -> str:
         site = (messaging_config().get("site_url") or "").rstrip("/")
@@ -64,8 +69,14 @@ def find(token: str) -> QuickAction | None:
 
 
 def use(token: str) -> QuickAction:
+    from core.kernel.api import LicenseBlocked
+    from core.licensing.service import status as license_status
+
     from . import service
 
+    # پس از انقضای لایسنس تصمیم تازه با پیوند ایمیل هم اجرا نمی‌شود؛ خواندن وضعیت پیوند باز است.
+    if license_status().expired:
+        raise LicenseBlocked("اعتبار لایسنس سامانه تمام شده و فقط مشاهده‌ی اطلاعات ممکن است؛ برای تمدید با راهبر سامانه تماس بگیرید.")
     with transaction.atomic():
         action = QuickAction.objects.select_for_update().filter(token=token).first()
         if state(action) != "ready":

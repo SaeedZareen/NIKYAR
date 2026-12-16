@@ -27,6 +27,7 @@ echo "[2/4] User interface packages..."
 
 echo "[3/4] Building the user interface..."
 (cd frontend && npm run build --silent >/dev/null)
+.venv/bin/python backend/compress_frontend.py >/dev/null
 
 echo "[4/4] Preparing the database..."
 cd backend

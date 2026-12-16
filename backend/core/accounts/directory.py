@@ -52,7 +52,21 @@ STRATEGY = SYNC
 
 
 def server(cfg: dict) -> Server:
-    return Server(cfg["server_url"], connect_timeout=TIMEOUT)
+    url = cfg["server_url"]
+    encrypted = url.lower().startswith("ldaps://") or cfg.get("start_tls")
+    if not encrypted:
+        return Server(url, connect_timeout=TIMEOUT)
+    import ssl
+
+    from ldap3 import Tls
+
+    verify = cfg.get("tls_verify", True)
+    tls = Tls(
+        validate=ssl.CERT_REQUIRED if verify else ssl.CERT_NONE,
+        ca_certs_file=cfg.get("ca_file") or None,
+        version=ssl.PROTOCOL_TLS_CLIENT if verify else ssl.PROTOCOL_TLS,
+    )
+    return Server(url, connect_timeout=TIMEOUT, tls=tls)
 
 
 def connect(cfg: dict, user: str, password: str) -> Connection | None:

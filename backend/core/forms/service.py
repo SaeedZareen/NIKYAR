@@ -79,7 +79,7 @@ def sync_numbering(form: Form) -> None:
 
 
 @transaction.atomic
-def save_definition(version: FormVersion, definition: dict) -> FormVersion:
+def save_definition(version: FormVersion, definition: dict, user=None) -> FormVersion:
     """
     ذخیره‌ی تعریف پیش‌نویس با فایل‌های خودش (تصویر، فایل راهنما): فایل تازه تصاحب و فایل کنارگذاشته حذف می‌شود،
     مگر نسخه‌ی دیگری (همین فرم یا رونوشت آن) هنوز از آن استفاده کند.
@@ -89,7 +89,7 @@ def save_definition(version: FormVersion, definition: dict) -> FormVersion:
     version.definition = definition
     version.save(update_fields=["definition", "updated_at"])
     for file_id in after - before:
-        files.claim(file_id)
+        files.claim(file_id, user=user)
     release_unused(before - after)
     return version
 
@@ -159,8 +159,6 @@ def save_submission(*, user, data, submit: bool, form: Form | None = None, submi
     cleaned = engine.validate_data(
         definition, data, Ctx(user=user, previous_files=frozenset(previous), partial=not submit, previous=submission.data if submission else {})
     )
-    if submit:
-        _check_unique(form, submission, definition, cleaned)
     if submit and not editing:
         check_signatures(definition, user)
 
@@ -171,9 +169,12 @@ def save_submission(*, user, data, submit: bool, form: Form | None = None, submi
             submission = Submission.objects.select_for_update().get(pk=submission.pk)
             _check_editable(user, submission, submit)
         first_submit = submit and submission.status == Submission.Status.DRAFT
-        if first_submit:
-            # قفل ردیف فرم: دو ثبت هم‌زمان از ظرفیت یا سقف هر کاربر نمی‌گذرند
+        if submit:
+            # قفل ردیف فرم: دو ثبت هم‌زمان از ظرفیت، سقف هر کاربر یا «مقدار یکتا» نمی‌گذرند؛
+            # چک یکتایی باید داخل همین قفل باشد وگرنه هر دو ثبت هم‌زمان مقدار تکراری را نمی‌بینند (بسته‌ی ۶-الف).
             Form.objects.select_for_update().get(pk=form.pk)
+            _check_unique(form, submission, definition, cleaned)
+        if first_submit:
             acceptance.check_submit(form, user)
         if editing:
             # ویرایش ثبت نهایی: امضا و مشخصات ثبت‌کننده همان لحظه‌ی ثبت نخست می‌مانند
@@ -184,7 +185,7 @@ def save_submission(*, user, data, submit: bool, form: Form | None = None, submi
             cleaned.update(server_values(definition, user))
         current = engine.file_ids(definition, cleaned)
         for file_id in current - previous:
-            files.claim(file_id)
+            files.claim(file_id, user=user)
         submission.data = cleaned
         if first_submit:
             submission.status, submission.submitted_at = Submission.Status.SUBMITTED, timezone.now()
@@ -310,6 +311,8 @@ def system_submission(form: Form, user, values: dict, submission: Submission | N
             data = values
         definition = version.definition
         cleaned = engine.validate_data(definition, data, Ctx(user=user, previous=submission.data if submission else {}))
+        # همان قفل ردیف فرم مسیر کاربری، تا اقدام سیستمی با ثبت کاربری هم‌زمان race نداشته باشد (بسته‌ی ۶-الف)
+        Form.objects.select_for_update().get(pk=form.pk)
         _check_unique(form, submission, definition, cleaned)
         if submission is None:
             submission = Submission(form=form, version=version, created_by=user, status=Submission.Status.SUBMITTED, submitted_at=timezone.now())

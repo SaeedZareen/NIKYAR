@@ -97,6 +97,7 @@ def import_form(payload: dict, user) -> Form:
             message = detail[0] if isinstance(detail, list) else detail
             raise BusinessError(f"فایل «{item.get('name')}» درون فرم پذیرفته نشد: {message}") from None
         mapping[old_id] = str(stored.pk)
+    engine.ensure_not_too_deep(payload["definition"])
     definition = engine.normalize_definition(_remap_files(payload["definition"], mapping))
     try:
         engine.check_definition(definition)
@@ -118,7 +119,7 @@ def import_form(payload: dict, user) -> Form:
                     number_pattern=pattern,
                     number_reset=reset,
                 )
-                service.save_definition(service.create_form(form), definition)
+                service.save_definition(service.create_form(form), definition, user=user)
                 service.sync_numbering(form)
             return form
         except IntegrityError:

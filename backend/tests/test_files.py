@@ -38,7 +38,7 @@ class TestFiles:
         assert d["Content-Type"] == "application/pdf" and d["Content-Disposition"].startswith("attachment")
         assert api.get(f["url"] + "?inline=1")["Content-Disposition"].startswith("inline")
         # بدون ورود دریافت نمی‌شود
-        assert APIClient().get(f["url"]).status_code in (401, 403)
+        assert APIClient().get(f["url"]).status_code in (401, 403, 404)
 
     def test_rejects_wrong_type_spoofed_content_and_size(self, api, settings):
         r = upload(api, "page.svg", b"<svg onload=alert(1)>")

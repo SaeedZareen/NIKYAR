@@ -1,6 +1,7 @@
 import * as React from "react"
+import { Link } from "react-router"
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Pencil, Plus, UserCheck, UserX } from "lucide-react"
+import { FileUp, Pencil, Plus, UserCheck, UserX } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/app/auth"
 import { ConfirmDialog } from "@/components/confirm-dialog"
@@ -121,9 +122,16 @@ export default function UsersPage() {
         breadcrumbs={[{ label: "مدیریت سامانه" }]}
         actions={
           canManage && (
-            <Button onClick={() => setEditing({ user: null })}>
-              <Plus /> کاربر جدید
-            </Button>
+            <>
+              <Button asChild variant="outline">
+                <Link to="/admin/users/import">
+                  <FileUp /> ورود از اکسل
+                </Link>
+              </Button>
+              <Button onClick={() => setEditing({ user: null })}>
+                <Plus /> کاربر جدید
+              </Button>
+            </>
           )
         }
       />

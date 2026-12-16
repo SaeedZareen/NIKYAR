@@ -13,6 +13,8 @@
     nikyar_session_flags = {"hr_viewer": "modules.hr.access.is_viewer"}
     nikyar_role_slots = [RoleSlot(code="hr.hr", title="کارشناس منابع انسانی", resolve="modules.hr.roles.hr_role")]
     nikyar_ready_processes = [ReadyProcess(code="hr-leave", title="مرخصی روزانه", group="مرخصی و تردد", build="modules.hr.ready.leave")]
+    nikyar_ready_roles = [ReadyRole(name="کارمند", description="...", permissions=[])]
+    nikyar_user_linkers = ["modules.hr.linking.link_user"]  # اتصال حساب تازه به رکورد ماژول (پرونده‌ی پرسنلی)
 
 فهرست کامل مجوزها از همین‌جا ساخته می‌شود و نقش‌ها فقط مجوزهای ثبت‌شده را می‌پذیرند.
 """
@@ -179,11 +181,29 @@ class RoleSlot:
     code: str
     title: str
     resolve: str
+    # جایی که شناسه‌ی نقش ذخیره می‌شود (بخش و فیلد تنظیمات)؛ برای نگاشت پیش‌فرض نقش آماده‌ی همان جایگاه
+    settings_section: str = ""
+    settings_field: str = ""
 
     def role_id(self) -> int | None:
         from django.utils.module_loading import import_string
 
         return import_string(self.resolve)()
+
+
+@dataclass(frozen=True)
+class ReadyRole:
+    """
+    نقش آماده‌ی روز اول سازمان تازه (core.accounts.ready_roles): با راه‌اندازی نخست ساخته می‌شود تا مدیر IT
+    از صفر و از میان همه‌ی مجوزها نقش نسازد. slot کد جایگاه نقشی است که این نقش پیش‌فرضش می‌شود (اگر سازمان
+    هنوز نقشی برای آن جایگاه تعیین نکرده باشد)؛ نقش ساخته‌شده مثل هر نقش دیگری ویرایش و حذف می‌شود و
+    ساخت دوباره تغییر سازمان را بازنویسی نمی‌کند.
+    """
+
+    name: str
+    description: str = ""
+    permissions: tuple = ()
+    slot: str = ""
 
 
 @dataclass(frozen=True)
@@ -300,3 +320,25 @@ def ready_processes() -> dict[str, tuple[ReadyProcess, str | None]]:
 
 def custom_field_specs() -> list[CustomFieldsSpec]:
     return [spec for config in apps.get_app_configs() for spec in getattr(config, "nikyar_custom_fields", [])]
+
+
+def ready_roles() -> list[tuple[ReadyRole, str | None]]:
+    """(نقش آماده، کد ماژول اعلام‌کننده یا None برای هسته) به ترتیب اعلام."""
+    result = []
+    for config in apps.get_app_configs():
+        module = getattr(config, "nikyar_module", None)
+        result.extend((spec, module.code if module else None) for spec in getattr(config, "nikyar_ready_roles", []))
+    return result
+
+
+def user_linkers() -> list[tuple[str, str | None]]:
+    """
+    (مسیر تابع اتصال، کد ماژول)؛ تابع (user, keys, commit) -> {"note": str, "error": str} حساب تازه‌ی
+    واردشده را به رکورد ماژول (مثل پرونده‌ی پرسنلی) وصل می‌کند. keys کلیدهای پایدار ردیف واردات است
+    (کد پرسنلی، کد ملی، موبایل)؛ error یعنی اتصال خواسته‌شده ممکن نیست و ردیف رد می‌شود.
+    """
+    result = []
+    for config in apps.get_app_configs():
+        module = getattr(config, "nikyar_module", None)
+        result.extend((path, module.code if module else None) for path in getattr(config, "nikyar_user_linkers", []))
+    return result

@@ -14,6 +14,25 @@ import os
 import sys
 import threading
 
+# صف انتظار اتصال‌ها: پیش‌فرض cheroot فقط ۵ است و در موج صبحگاهی سازمان (ده‌ها ورود/ثبت
+# هم‌زمان از شبکه‌ی داخلی) اتصال‌ها reset می‌شوند؛ ۲۵۶ با آزمون ۱۰۰ نوشتن هم‌زمان ثابت شده است.
+REQUEST_QUEUE_SIZE = 256
+# مهلت سوکت: زیر بار، پاسخ نوشتن ممکن است از پیش‌فرض ۱۰ ثانیه‌ای cheroot دیرتر برسد.
+SERVER_TIMEOUT = 60
+
+
+def make_server(address, application, threads: int):
+    from cheroot import wsgi
+
+    return wsgi.Server(
+        address,
+        application,
+        numthreads=threads,
+        request_queue_size=REQUEST_QUEUE_SIZE,
+        timeout=SERVER_TIMEOUT,
+        server_name="NIKYAR",
+    )
+
 
 def redirect_app(https_port: int, ca_file):
     """درگاه HTTP وقتی HTTPS روشن است: هر نشانی به همان نشانی روی HTTPS، جز گواهی ریشه برای نصب روی دستگاه‌ها."""
@@ -39,7 +58,6 @@ def main() -> None:
     args = parser.parse_args()
 
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
-    from cheroot import wsgi
     from cheroot.ssl.builtin import BuiltinSSLAdapter
     from django.conf import settings
 
@@ -58,13 +76,13 @@ def main() -> None:
             cert, key = tls.server_files()
         except tls.TlsError as e:
             sys.exit(f"[ERROR] {e}")
-        secure = wsgi.Server(("0.0.0.0", https["port"]), application, numthreads=args.threads, server_name="NIKYAR")
+        secure = make_server(("0.0.0.0", https["port"]), application, args.threads)
         secure.ssl_adapter = BuiltinSSLAdapter(str(cert), str(key))
         ca = tls.folder() / "ca.pem" if https["mode"] == "self" else None
-        servers = [secure, wsgi.Server(("0.0.0.0", args.port), redirect_app(https["port"], ca), numthreads=4, server_name="NIKYAR")]
+        servers = [secure, make_server(("0.0.0.0", args.port), redirect_app(https["port"], ca), 4)]
         scheme, port = "https", https["port"]
     else:
-        servers = [wsgi.Server(("0.0.0.0", args.port), application, numthreads=args.threads, server_name="NIKYAR")]
+        servers = [make_server(("0.0.0.0", args.port), application, args.threads)]
         scheme, port = "http", args.port
 
     # پیام‌های کنسول انگلیسی‌اند: کنسول ویندوز متن فارسی را وارونه و جدا نشان می‌دهد.

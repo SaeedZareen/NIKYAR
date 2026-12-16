@@ -61,11 +61,11 @@ class TestPasswordPolicy:
         assert c.get("/api/auth/session/").json()["must_change_password"] is False
         assert c.get("/api/workflow/tasks/counts/").status_code == 200
 
-    def test_admin_may_set_a_permanent_password(self, api, make_user):
+    def test_admin_reset_is_always_temporary(self, api, make_user):
         user = make_user("keep")
         api.patch(f"/api/auth/users/{user.pk}/", {"password": "Fixed-2026x", "must_change_password": False}, format="json")
         user.refresh_from_db()
-        assert not user.must_change_password and user.password_changed_at
+        assert user.must_change_password and user.password_changed_at
 
     def test_expiry(self, make_user):
         user = make_user("old")

@@ -5,7 +5,7 @@ import { RichTextView } from "@/components/rich-text"
 import { fileUrl, useFileInfo } from "@/lib/files"
 import { formatNumber, toFaDigits } from "@/lib/format"
 import { cn } from "@/lib/utils"
-import { isDisplay, itemsOf, type ChoiceOption, type FieldDef, type FormDefinition } from "./definition"
+import { calculatedValue, isDisplay, itemsOf, type ChoiceOption, type FieldDef, type FormDefinition } from "./definition"
 import { useUnitOptions, usePositionNames, useUserNames } from "./org-options"
 import { RecordValue } from "./record-field"
 import type { RuleState } from "./rules"
@@ -36,7 +36,7 @@ export function FormSummary({ definition, data, rules, title, submitted = false 
               {fields.map((f) => (
                 <React.Fragment key={f.id}>
                   <dt className="text-xs text-muted-foreground">{f.label}</dt>
-                  <dd className="min-w-0 text-xs break-words">{f.type === "calculated" ? <Calculated field={f} value={rules?.calculated[f.id]} /> : <FieldValue field={f} value={data[f.id]} submitted={submitted} />}</dd>
+                  <dd className="min-w-0 text-xs break-words">{f.type === "calculated" ? <Calculated field={f} value={calculatedValue(f, data, rules?.calculated)} /> : <FieldValue field={f} value={data[f.id]} submitted={submitted} />}</dd>
                 </React.Fragment>
               ))}
             </dl>

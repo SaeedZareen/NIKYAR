@@ -65,11 +65,19 @@ def store(upload: UploadedFile, user, allowed: tuple[str, ...] | None = None, or
     return stored
 
 
-def claim(file_id, *, public: bool = False, extensions: tuple[str, ...] | None = None, field: str = "file") -> StoredFile:
-    """فایل موقت را برای یک رکورد تصاحب می‌کند."""
+def claim(file_id, *, user=None, public: bool = False, extensions: tuple[str, ...] | None = None, field: str = "file") -> StoredFile:
+    """
+    فایل موقت را برای یک رکورد تصاحب می‌کند. فقط بارگذارنده (یا مدیر کل) می‌تواند فایلش را به رکوردی وصل کند؛
+    دانستن شناسه‌ی فایل دیگری راه تصاحب آن نیست. user=None یعنی فراخوانی سیستمی (نصب فرایند آماده).
+    """
     stored = StoredFile.objects.filter(pk=file_id).first()
     if stored is None:
         raise BusinessError("فایل پیدا نشد؛ دوباره بارگذاری کنید.", {field: "فایل پیدا نشد؛ دوباره بارگذاری کنید."})
+    if user is not None and not user.is_superuser and stored.uploaded_by_id != user.pk:
+        raise BusinessError(
+            "این فایل را خودتان بارگذاری نکرده‌اید؛ فایل را دوباره بارگذاری کنید.",
+            {field: "این فایل را خودتان بارگذاری نکرده‌اید؛ فایل را دوباره بارگذاری کنید."},
+        )
     if extensions and stored.extension not in extensions:
         raise BusinessError("نوع فایل برای این بخش مناسب نیست.", {field: "نوع فایل برای این بخش مناسب نیست."})
     stored.claimed, stored.is_public = True, public
@@ -88,9 +96,29 @@ def duplicate(stored: StoredFile, user) -> StoredFile:
     return copy
 
 
+def referenced(file_id) -> bool:
+    """آیا رکوردی هنوز به این فایل ارجاع می‌دهد؟ (کلید خارجی یا شناسه در داده‌ی JSON)"""
+    from django.apps import apps
+    from django.db import models
+    from django.db.models import TextField
+    from django.db.models.functions import Cast
+
+    for model in apps.get_models():
+        for field in model._meta.get_fields():
+            if isinstance(field, models.ForeignKey) and field.related_model is StoredFile:
+                if model.objects.filter(**{f"{field.name}_id": file_id}).exists():
+                    return True
+            elif (
+                isinstance(field, models.JSONField)
+                and model.objects.annotate(_text=Cast(field.name, TextField())).filter(_text__icontains=str(file_id)).exists()
+            ):
+                return True
+    return False
+
+
 def release(file_id) -> None:
-    """فایلی که دیگر استفاده نمی‌شود حذف می‌شود."""
-    if file_id:
+    """فایل فقط وقتی حذف می‌شود که هیچ رکورد دیگری به آن ارجاع ندهد."""
+    if file_id and not referenced(file_id):
         stored = StoredFile.objects.filter(pk=file_id).first()
         if stored:
             stored.delete()

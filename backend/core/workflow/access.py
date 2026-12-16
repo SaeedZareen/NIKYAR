@@ -24,6 +24,10 @@ def step_definition(definition: dict, access: dict[str, str]) -> dict:
         for field in section.get("fields", []):
             mode = access.get(field.get("id"), "readonly")
             if mode in EDITABLE:
+                # فیلدی که در فرم فقط‌خواندنی است ولی این مرحله ویرایش/الزامش می‌کند باید واقعاً پرشدنی باشد؛
+                # وگرنه موتور مقدار ارسالی را دور می‌ریزد و مرحله بن‌بست می‌شود (بسته‌ی اصلاحی ۴-الف).
+                field.pop("readonly", None)
+                field.pop("readonly_if", None)
                 if mode == "required":
                     field["required"] = True
                 continue

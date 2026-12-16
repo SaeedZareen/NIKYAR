@@ -199,10 +199,10 @@ export function UserSheet({ user, open, onOpenChange }: Props) {
             name="must_change_password"
             label="تغییر گذرواژه در ورود بعدی"
             description="گذرواژه‌ای که راهبر تعیین می‌کند موقت است: کاربر در نخستین ورود باید گذرواژه‌ی خودش را بگذارد."
-            render={({ field, id }) => (
+            render={({ id }) => (
               <div className="flex min-h-7 items-center gap-2">
-                <Switch id={id} checked={field.value} onCheckedChange={field.onChange} />
-                <span className="text-xs text-muted-foreground">{field.value ? "گذرواژه‌ی موقت" : "گذرواژه‌ی دائم"}</span>
+                <Switch id={id} checked disabled />
+                <span className="text-xs text-muted-foreground">گذرواژه‌ی موقت (همیشه)</span>
               </div>
             )}
           />

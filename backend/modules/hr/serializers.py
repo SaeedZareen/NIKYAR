@@ -40,7 +40,8 @@ class FileFieldsMixin:
             old = str(getattr(instance, f"{name}_id") or "") if instance else ""
             new = validated.pop(name)
             if new != old:
-                self.fields[name].on_change(old, new)
+                request = self.context.get("request")
+                self.fields[name].on_change(old, new, user=request.user if request else None)
             validated[f"{name}_id"] = new or None
 
     def create(self, validated):
@@ -143,6 +144,9 @@ class EmployeeSerializer(FileFieldsMixin, serializers.ModelSerializer):
     def get_position(self, obj) -> str:
         if not obj.user_id:
             return ""
+        prefetched = getattr(obj.user, "current_assignments", None)
+        if prefetched is not None:
+            return prefetched[0].position.title if prefetched else ""
         current = Assignment.objects.current(timezone.localdate()).filter(user_id=obj.user_id).select_related("position")
         first = current.order_by("-is_primary", "-start_date").first()
         return first.position.title if first else ""
@@ -233,7 +237,10 @@ class EmployeeDetailSerializer(EmployeeSerializer):
     def _positions(obj):
         if not obj.user_id:
             return []
-        current = Assignment.objects.current(timezone.localdate()).filter(user_id=obj.user_id).select_related("position__unit")
+        prefetched = getattr(obj.user, "current_assignments", None)
+        if prefetched is None:
+            current = Assignment.objects.current(timezone.localdate()).filter(user_id=obj.user_id).select_related("position__unit")
+            prefetched = list(current.order_by("-is_primary", "-start_date"))
         return [
             {
                 "title": a.position.title,
@@ -242,7 +249,7 @@ class EmployeeDetailSerializer(EmployeeSerializer):
                 "is_primary": a.is_primary,
                 "start_date": a.start_date,
             }
-            for a in current.order_by("-is_primary", "-start_date")
+            for a in prefetched
         ]
 
     @extend_schema_field(EmployeePositionSerializer(many=True))
@@ -474,6 +481,7 @@ class EmployeeImportRowSerializer(serializers.Serializer):
     national_code = serializers.CharField()
     name = serializers.CharField()
     action = serializers.ChoiceField(choices=["create", "update", "error"])
+    link_note = serializers.CharField(allow_blank=True)
     errors = serializers.DictField(child=serializers.CharField(), required=False)
 
 

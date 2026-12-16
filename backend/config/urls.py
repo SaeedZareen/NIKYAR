@@ -13,6 +13,7 @@ from rest_framework.routers import DefaultRouter
 
 from core.audit.views import AuditLogViewSet
 from core.kernel import tls
+from core.kernel.api import error_body
 from core.settings import service as settings_service
 
 audit_router = DefaultRouter(trailing_slash=True)
@@ -133,6 +134,23 @@ api = [
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
 ]
+
+
+def handler404(request, exception=None):
+    """مسیر ناموجود زیر /api/ پاسخ JSON فارسی هم‌شکل خطاهای API می‌گیرد، نه صفحه‌ی HTML جنگو (بسته‌ی ۶-ج)."""
+    if request.path.startswith("/api/"):
+        return JsonResponse(error_body("مورد درخواست‌شده پیدا نشد.", "not_found"), status=404, json_dumps_params={"ensure_ascii": False})
+    return JsonResponse(error_body("صفحه‌ی درخواست‌شده پیدا نشد.", "not_found"), status=404, json_dumps_params={"ensure_ascii": False})
+
+
+def handler500(request):
+    """استثنای پیش‌بینی‌نشده بیرون از نماهای DRF هم زیر /api/ JSON فارسی می‌گیرد؛ جزئیات فنی فقط در لاگ است."""
+    return JsonResponse(
+        error_body("خطایی در سامانه رخ داد؛ کمی بعد دوباره تلاش کنید و اگر ماند به راهبر سامانه بگویید.", "server_error"),
+        status=500,
+        json_dumps_params={"ensure_ascii": False},
+    )
+
 
 urlpatterns = [
     path("api/", include(api)),

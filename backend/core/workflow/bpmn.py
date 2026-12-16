@@ -107,8 +107,12 @@ def parse_xml(text: str):
         raise BusinessError("فایل فرایند خوانا نیست؛ فایل BPMN درست انتخاب کنید.", {"bpmn": "فایل BPMN خوانا نیست."}) from None
 
 
-def check(text: str, form_definition: dict) -> Definition:
-    """بررسی کامل برای انتشار: ساختار، عنصرهای مجاز، ویژگی‌ها، شرط‌ها و تجزیه‌ی SpiffWorkflow."""
+def check(text: str, form_definition: dict, *, deadlocks: bool = True) -> Definition:
+    """بررسی کامل برای انتشار: ساختار، عنصرهای مجاز، ویژگی‌ها، شرط‌ها و تجزیه‌ی SpiffWorkflow.
+
+    deadlocks=False برای اجرای نسخه‌ی پیش‌تر منتشرشده است: چک بن‌بست انتشار نباید درخواست در جریان
+    نسخه‌ی قدیمی را از کار بیندازد؛ آن‌ها را سقف گام موتور و آشکارساز گیرکرده پوشش می‌دهند.
+    """
     types = {f["id"]: f["type"] for f in form_engine.value_fields(form_definition)}
     user_fields = {k for k, t in types.items() if t == "user"}
     root = parse_xml(text)
@@ -163,6 +167,14 @@ def check(text: str, form_definition: dict) -> Definition:
     for nid, node in elements.items():
         tag, label = _tag(node), _label(node)
         props = _properties(node, errors)
+        if tag not in ("exclusiveGateway", "parallelGateway", "endEvent") and len(outgoing[nid]) > 1:
+            # مسیر برگشت مستقیم از یک مرحله (بسته‌ی ۸-الف): موتور چند مسیر خروجی از یک کار را نمی‌پذیرد؛ راه درست دروازه است
+            errors.setdefault(
+                nid,
+                f"«{label}» بیش از یک مسیر خروجی دارد و مسیر برگشت مستقیم از یک مرحله ممکن نیست. "
+                "پس از این مرحله یک «دروازه‌ی انحصاری» بگذارید، برای مرحله تصمیم‌هایی مثل «تأیید» و «بازگشت برای اصلاح» تعریف کنید "
+                "و هر مسیر دروازه را با شرط همان تصمیم به مقصدش وصل کنید (مسیر بازگشت به کار «اصلاح درخواست» نزد درخواست‌دهنده).",
+            )
         if tag != "startEvent" and not incoming[nid]:
             errors.setdefault(nid, f"به «{label}» هیچ مسیری نمی‌رسد.")
         if tag != "endEvent" and not outgoing[nid]:
@@ -218,11 +230,21 @@ def check(text: str, form_definition: dict) -> Definition:
 
     if starts and not errors:
         _check_reachable(starts[0].get("id"), elements, outgoing, errors)
+        if deadlocks:
+            _check_deadlocks(elements, outgoing, errors)
     if not errors:
         try:
             spec_parser(text, definition.process_id)
         except ValidationException as exc:
-            errors[getattr(exc, "id", None) or "bpmn"] = f"تعریف فرایند ایراد دارد: {exc}"
+            # متن انگلیسی موتور به کاربر نمی‌رسد (بسته‌ی ۸-الف)؛ عنصر ایراددار مشخص می‌شود تا طراح همان را اصلاح کند
+            bad = getattr(exc, "id", None)
+            label = _label(elements[bad]) if bad in elements else ""
+            errors[bad or "bpmn"] = (
+                f"«{label}» در نمودار ایراد ساختاری دارد؛ مسیرهای ورودی و خروجی و شرط‌هایش را بررسی کنید. "
+                "برای برگشت درخواست، پس از مرحله «دروازه‌ی انحصاری» با شرط تصمیم بگذارید، نه مسیر مستقیم."
+                if label
+                else "تعریف فرایند ایراد ساختاری دارد؛ مسیرها و شرط‌های نمودار را بررسی کنید."
+            )
     if errors:
         raise BusinessError(next(iter(errors.values())) if len(errors) == 1 else "فرایند را بررسی کنید؛ برخی عنصرها ایراد دارند.", errors)
     return definition
@@ -320,6 +342,80 @@ def _check_reachable(start: str, elements: dict, outgoing: dict, errors: dict) -
     for nid, node in elements.items():
         if nid not in seen:
             errors.setdefault(nid, f"«{_label(node)}» از شروع فرایند در دسترس نیست.")
+
+
+def _check_deadlocks(elements: dict, outgoing: dict, errors: dict) -> None:
+    """
+    بن‌بست‌های معنایی انتشار (بسته‌ی اصلاحی ۴-ج و ۴-د):
+
+    - حلقه‌ی خودکار: چرخه‌ای که هیچ کار کاربری و هیچ مرحله‌ی زمان‌بندی در آن نیست؛ موتور بی‌وقفه
+      می‌چرخد (۵۰۰ اعلان در بررسی R7) و درخواست گیر می‌کند. حلقه‌ی بازگشت برای اصلاح کار کاربری دارد و سالم است.
+    - شاخه‌ی موازی منتهی به پایان: شاخه‌ای از انشعاب موازی که بی گذر از پیوستن به رویداد پایان می‌رسد،
+      در حالی که شاخه‌ی دیگر به پیوستن می‌رسد؛ پیوستن هرگز شلیک نمی‌شود و درخواست «در جریان» بی‌کار می‌ماند.
+    """
+    tags = {nid: _tag(node) for nid, node in elements.items()}
+    targets = {nid: [f.get("targetRef") for f in outgoing.get(nid, [])] for nid in elements}
+
+    # چرخه در زیرگراف بی کار کاربری و بی تایمر
+    automatic = {nid for nid, tag in tags.items() if tag not in ("userTask", "intermediateCatchEvent", "startEvent", "endEvent")}
+    color: dict[str, int] = {}
+
+    def visit(nid: str) -> str | None:
+        color[nid] = 1
+        for target in targets.get(nid, []):
+            if target not in automatic:
+                continue
+            if color.get(target) == 1:
+                return target
+            if color.get(target, 0) == 0 and (found := visit(target)):
+                return found
+        color[nid] = 2
+        return None
+
+    for nid in automatic:
+        if color.get(nid, 0) == 0 and (cycle := visit(nid)):
+            errors.setdefault(
+                cycle,
+                f"«{_label(elements[cycle])}» در حلقه‌ی خودکار است: این چرخه هیچ کار کاربری و هیچ مرحله‌ی زمان‌بندی ندارد "
+                "و موتور بی‌وقفه در آن می‌چرخد و درخواست گیر می‌کند. یک کار کاربری یا مرحله‌ی زمان‌بندی در حلقه بگذارید "
+                "یا مسیر برگشت را بردارید.",
+            )
+            break
+
+    incoming_count = {nid: 0 for nid in elements}
+    for nid in elements:
+        for target in targets[nid]:
+            if target in incoming_count:
+                incoming_count[target] += 1
+    joins = {nid for nid, tag in tags.items() if tag == "parallelGateway" and incoming_count[nid] > 1}
+
+    def reachable(start: str, stop_at_joins: bool) -> set[str]:
+        seen, stack = set(), [start]
+        while stack:
+            nid = stack.pop()
+            if nid in seen or nid not in elements:
+                continue
+            seen.add(nid)
+            if stop_at_joins and nid in joins:
+                continue
+            stack.extend(targets.get(nid, []))
+        return seen
+
+    for nid, tag in tags.items():
+        if tag != "parallelGateway" or len(targets[nid]) < 2:
+            continue
+        branches = [reachable(target, stop_at_joins=True) for target in targets[nid]]
+        if not any(branch & joins for branch in branches):
+            continue
+        for branch in branches:
+            ends = [e for e in branch if tags[e] == "endEvent"]
+            for end in ends:
+                errors.setdefault(
+                    end,
+                    f"«{_label(elements[end])}» پایان یک شاخه‌ی موازی است، ولی شاخه‌ی دیگر به پیوستن موازی می‌رسد؛ "
+                    "اگر درخواست از این شاخه به پایان برسد، پیوستن هرگز شلیک نمی‌شود و درخواست «در جریان» بی‌کار گیر می‌کند. "
+                    "این شاخه را هم به پیوستن برسانید یا پایان را پس از پیوستن بگذارید.",
+                )
 
 
 def spec_parser(text: str, process_id: str):

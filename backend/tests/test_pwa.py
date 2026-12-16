@@ -23,6 +23,7 @@ def test_service_worker_is_never_cached():
     headers = {}
     _static_headers(headers, "/x/sw.js", "/sw.js")
     assert headers == {"Cache-Control": "no-cache"}
+    # asset هش‌دار برعکس، یک سال immutable کش می‌شود (نامش با هر بیلد عوض می‌شود)
     other = {}
     _static_headers(other, "/x/app.js", "/assets/app-123.js")
-    assert other == {}
+    assert other == {"Cache-Control": "public, max-age=31536000, immutable"}

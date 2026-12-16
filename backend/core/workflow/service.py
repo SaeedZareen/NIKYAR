@@ -31,9 +31,10 @@ from core.files import service as files
 from core.forms import engine as form_engine
 from core.forms import service as form_service
 from core.forms.fieldtypes import Ctx
-from core.kernel.api import BusinessError
-from core.kernel.registry import workflow_actions
+from core.kernel.api import BusinessError, LicenseBlocked
+from core.kernel.registry import ready_processes, workflow_actions
 from core.kernel.validators import jalali_datetime
+from core.licensing.service import module_enabled
 from core.notifications.service import notify
 from core.numbering import service as numbering
 from core.numbering.models import NumberSequence
@@ -52,16 +53,35 @@ DESIGN = "workflow.design"
 # ─── دسترسی ─────────────────────────────────────────────────────────────
 
 
+def process_module(process: Process) -> str | None:
+    """ماژول فرایند آماده‌ی نصب‌شده؛ فرایند ساخت سازمان ماژول ندارد."""
+    entry = ready_processes().get(process.ready) if process.ready else None
+    return entry[1] if entry else None
+
+
+def check_process_module(process: Process) -> None:
+    """فرایند متعلق به ماژولی که در لایسنس نیست شروع و ادامه نمی‌یابد."""
+    module = process_module(process)
+    if module and not module_enabled(module):
+        raise LicenseBlocked("این فرایند متعلق به ماژولی است که در لایسنس این سازمان فعال نیست.", code="module_disabled")
+
+
 def startable_processes(user):
-    """فرایندهای فعال و منتشرشده‌ای که کاربر اجازه‌ی شروعشان را دارد."""
+    """فرایندهای فعال و منتشرشده‌ای که کاربر اجازه‌ی شروعشان را دارد (بی فرایندهای ماژول حذف‌شده)."""
     processes = Process.objects.filter(is_active=True, versions__status=ProcessVersion.Status.PUBLISHED)
     if not user.is_superuser:
         processes = processes.filter(Q(start_by_everyone=True) | Q(start_roles__users=user))
+    disabled = [code for code, (_spec, module) in ready_processes().items() if module and not module_enabled(module)]
+    if disabled:
+        processes = processes.exclude(ready__in=disabled)
     return processes.distinct()
 
 
 def can_start(user, process: Process) -> bool:
     if not process.is_active or process.current_version() is None:
+        return False
+    module = process_module(process)
+    if module and not module_enabled(module):
         return False
     return user.is_superuser or process.start_by_everyone or process.start_roles.filter(users=user).exists()
 
@@ -214,7 +234,7 @@ def _compiled(version: ProcessVersion):
 
 @lru_cache(maxsize=64)
 def _compile(text: str, form_definition: str):
-    definition = bpmn.check(text, json.loads(form_definition))
+    definition = bpmn.check(text, json.loads(form_definition), deadlocks=False)
     return bpmn.spec_parser(text, definition.process_id), definition
 
 
@@ -276,9 +296,37 @@ def fire_timers(now=None) -> int:
     return fired
 
 
+# سقف گام خودکار در هر جلو رفتن موتور: حلقه‌ی بی کار کاربریِ نسخه‌های قدیمی نباید ۵۰۰ بار بچرخد (بسته‌ی ۴-ج).
+MAX_ENGINE_STEPS = 100
+
+
+class _AutoLoop(Exception):
+    """موتور از سقف گام خودکار گذشت؛ درخواست گیرکرده نشانه می‌خورد، نه اینکه خاموش بچرخد."""
+
+
+def mark_stuck(request: Request, reason: str) -> bool:
+    """نشانه‌ی گیرکرده + رویداد تاریخچه + اعلان به مدیران فرایند؛ یک بار برای هر گیرکردن."""
+    if request.stuck_at is not None:
+        return False
+    request.stuck_at = timezone.now()
+    Event.objects.create(request=request, kind=Event.Kind.STUCK, comment=reason)
+    notify(_process_admins(request.process), "workflow.stuck", url=f"/requests/{request.pk}", process=request.process.title, number=request.number or "—")
+    return True
+
+
 def _run(workflow: BpmnWorkflow) -> None:
+    steps = 0
+
+    def count(_task) -> None:
+        nonlocal steps
+        steps += 1
+        if steps > MAX_ENGINE_STEPS:
+            raise _AutoLoop
+
     try:
-        workflow.do_engine_steps()
+        workflow.do_engine_steps(did_complete_task=count)
+    except _AutoLoop:
+        raise
     except WorkflowTaskException as exc:
         step = (exc.task_spec.bpmn_name or exc.task_spec.name) if exc.task_spec else ""
         raise BusinessError(f"فرایند در مرحله‌ی «{step}» متوقف شد: {exc}") from None
@@ -294,6 +342,7 @@ def save_request(*, user, data: dict, submit: bool, process: Process | None = No
     شروع موتور). requester: ثبت به نام دیگری (فقط با مجوز «ثبت به نام دیگری» همان فرایند).
     """
     if request is None:
+        check_process_module(process)
         if not can_start(user, process):
             raise PermissionDenied()
         version = process.current_version()
@@ -301,6 +350,8 @@ def save_request(*, user, data: dict, submit: bool, process: Process | None = No
         if request.created_by_id != user.pk or request.status != Request.Status.DRAFT:
             raise BusinessError("این درخواست دیگر پیش‌نویس نیست.")
         process = request.process
+        if submit:
+            check_process_module(process)
         # پیش‌نویس همیشه با آخرین نسخه‌ی منتشرشده ارسال می‌شود
         version = process.current_version() if submit else request.version
         if version is None or (submit and not can_start(user, process)):
@@ -325,7 +376,7 @@ def save_request(*, user, data: dict, submit: bool, process: Process | None = No
             request.requester = requester or user
         current = form_engine.file_ids(definition, cleaned)
         for file_id in current - previous:
-            files.claim(file_id)
+            files.claim(file_id, user=user)
         for file_id in previous - current:
             transaction.on_commit(lambda file_id=file_id: files.release(file_id))
         request.data = cleaned
@@ -402,10 +453,15 @@ def start_context(process: Process, user) -> dict:
     }
 
 
+def decisions_for(version: ProcessVersion, element: str) -> list[dict]:
+    """تصمیم‌های یک مرحله از نسخه‌ی فرایند (مقدار، برچسب، یادداشت)."""
+    _, definition = _compiled(version)
+    return definition.tasks.get(element, {}).get("decisions", [])
+
+
 def decisions_of(task: Task) -> list[dict]:
     """تصمیم‌های مرحله‌ی این کار (مقدار، برچسب، یادداشت)."""
-    _, definition = _compiled(task.request.version)
-    return definition.tasks.get(task.element, {}).get("decisions", [])
+    return decisions_for(task.request.version, task.element)
 
 
 def step_access(task: Task) -> dict[str, str]:
@@ -437,6 +493,7 @@ def complete(task: Task, user, decision: str, comment: str = "", data: dict | No
     """
     with transaction.atomic():
         request = Request.objects.select_for_update().get(pk=task.request_id)
+        check_process_module(request.process)
         task = Task.objects.select_for_update().get(pk=task.pk)
         if task.status != Task.Status.OPEN:
             raise BusinessError("این کار پیش‌تر انجام شده است.")
@@ -450,8 +507,13 @@ def complete(task: Task, user, decision: str, comment: str = "", data: dict | No
         comment = comment.strip()
         if chosen.get("comment") == "required" and not comment:
             raise BusinessError(f"برای «{chosen['label']}» نوشتن یادداشت الزامی است.", {"comment": "دلیل یا توضیح را بنویسید."})
-        if data is not None:
-            _apply_step_data(request, task, data, user)
+        # سنجش داده‌ی مرحله همیشه اجرا می‌شود: تکمیل بی داده (یا پیوند یک‌کلیکی ایمیل) الزام مرحله را دور نمی‌زند.
+        _apply_step_data(request, task, data if data is not None else dict(request.data), user)
+        if decision == "resubmit":
+            # ارسال دوباره پس از «بازگشت برای اصلاح» قاعده‌های فرایند آماده را دوباره می‌سنجد (بسته‌ی ۸-الف)
+            from . import ready
+
+            ready.check(request)
         if task.completion == Task.Completion.ALL and not _vote(request, task, user, principal, chosen, definition, comment):
             request.save()
             return request
@@ -504,7 +566,7 @@ def _apply_step_data(request: Request, task: Task, data: dict, user) -> None:
     cleaned = form_engine.validate_data(form_definition, merged, Ctx(user=user, previous_files=frozenset(previous), previous=request.data))
     current = form_engine.file_ids(form_definition, cleaned)
     for file_id in current - previous:
-        files.claim(file_id)
+        files.claim(file_id, user=user)
     for file_id in previous - current:
         transaction.on_commit(lambda file_id=file_id: files.release(file_id))
     # فیلدهای سروری (امضا، مشخصات درخواست‌دهنده) و مقدارهای پنهان از درخواست از داده‌ی پیشین می‌مانند
@@ -528,7 +590,12 @@ def _finish(request: Request, workflow: BpmnWorkflow, task: Task, user, decision
 def _advance(request: Request, workflow: BpmnWorkflow) -> None:
     """موتور تا کار کاربری بعدی جلو می‌رود؛ کاری که «خودکار برای همان انجام‌دهنده» دارد همان‌جا انجام می‌شود."""
     while True:
-        _run(workflow)
+        try:
+            _run(workflow)
+        except _AutoLoop:
+            mark_stuck(request, "حلقه‌ی خودکار بدون کار کاربری از سقف گام موتور گذشت و متوقف شد؛ فرایند را اصلاح و درخواست را از «مدیریت درخواست‌ها» نجات دهید.")
+            _sync(request, workflow, clear_stuck=False)
+            return
         auto = _sync(request, workflow)
         if auto is None:
             return
@@ -536,7 +603,7 @@ def _advance(request: Request, workflow: BpmnWorkflow) -> None:
         _finish(request, workflow, task, actor, decision, AUTO_COMMENT, None)
 
 
-def _sync(request: Request, workflow: BpmnWorkflow):
+def _sync(request: Request, workflow: BpmnWorkflow, clear_stuck: bool = True):
     """
     کارهای آماده‌ی موتور ← جدول کارها (با گیرنده‌ها و اعلان)؛ کار باز که دیگر آماده نیست لغو می‌شود؛ پایان درخواست.
     اگر کار تازه‌ای باید خودکار انجام شود، (کار، انجام‌دهنده، تصمیم) برمی‌گردد.
@@ -572,7 +639,7 @@ def _sync(request: Request, workflow: BpmnWorkflow):
                 "workflow.task",
                 url=f"/tasks/{task.pk}",
                 body=body,
-                email_extra=quick.email_links(task, settings["decisions"]),
+                email_extra=quick.email_links(task, settings["decisions"], fields=settings.get("fields", {}), data=request.data),
                 step=task.title,
                 process=request.process.title,
                 number=request.number or "—",
@@ -581,6 +648,9 @@ def _sync(request: Request, workflow: BpmnWorkflow):
         if auto is None and settings["skip_same"] and task.completion == Task.Completion.ANY and previous and previous.acted_by in candidates:
             auto = (task, previous.acted_by, settings["decisions"][0]["value"])
     request.tasks.filter(status=Task.Status.OPEN).exclude(spiff_id__in=ready.keys()).update(status=Task.Status.CANCELLED)
+    if clear_stuck and (ready or workflow.completed):
+        # درخواست دوباره کار منتظر دارد یا تمام شده است؛ نشانه‌ی گیرکرده برداشته می‌شود تا گیرکردن بعدی دوباره اعلان بگیرد.
+        request.stuck_at = None
     if workflow.completed:
         ends = {t.task_spec.bpmn_id for t in workflow.get_tasks(state=TaskState.COMPLETED) if isinstance(t.task_spec, EndEvent)}
         rejected = any(definition.outcomes.get(e) == "rejected" for e in ends)

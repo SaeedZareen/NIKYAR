@@ -4,13 +4,13 @@ from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics, parsers, permissions, serializers, status
-from rest_framework.exceptions import NotAuthenticated, NotFound
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.kernel.api import BusinessError, HasPerm
 
-from . import service
+from . import access, service
 from .models import StoredFile
 from .types import FILE_TYPES, IMAGE_EXTENSIONS
 
@@ -102,7 +102,7 @@ class FileDetailView(APIView):
 
 
 class FileInfoView(generics.GenericAPIView):
-    """مشخصات چند فایل با شناسه (?ids=…)؛ برای نمایش پیوست‌های ذخیره‌شده‌ی یک رکورد. مثل دریافت، برای هر کاربر واردشده."""
+    """مشخصات چند فایل با شناسه (?ids=…)؛ فقط فایل‌هایی که کاربر به رکورد صاحبشان دسترسی دارد."""
 
     permission_classes = [HasPerm]
     perms = {"*": None}
@@ -118,12 +118,13 @@ class FileInfoView(generics.GenericAPIView):
             except ValueError:
                 continue
         files = {str(f.pk): f for f in StoredFile.objects.filter(pk__in=ids)}
-        return Response(StoredFileSerializer([files[str(i)] for i in ids if str(i) in files], many=True).data)
+        visible = [files[str(i)] for i in ids if str(i) in files and access.can_access(request.user, files[str(i)])]
+        return Response(StoredFileSerializer(visible, many=True).data)
 
 
 class DownloadView(APIView):
     """
-    دریافت فایل. فایل عمومی (لوگو) بدون ورود؛ بقیه فقط برای کاربر واردشده.
+    دریافت فایل. فقط لوگوی جاری سازمان بدون ورود؛ بقیه برای بارگذارنده و شرکت‌کنندگان رکورد صاحب فایل.
     نوع محتوا از نوع تشخیص‌داده‌شده تعیین می‌شود و فقط تصویر و PDF درون مرورگر باز می‌شوند.
     """
 
@@ -135,14 +136,12 @@ class DownloadView(APIView):
     )
     def get(self, request, pk):
         stored = StoredFile.objects.filter(pk=pk).first()
-        if stored is None:
+        if stored is None or not access.can_access(request.user, stored):
             raise NotFound()
-        if not stored.is_public and not request.user.is_authenticated:
-            raise NotAuthenticated()
         file_type = FILE_TYPES[stored.extension]
         inline = request.query_params.get("inline") in {"1", "true"} and file_type.inline
         response = FileResponse(stored.file.open("rb"), as_attachment=not inline, filename=stored.name, content_type=file_type.mime)
-        response["Cache-Control"] = "private, max-age=86400" if not stored.is_public else "public, max-age=86400"
+        response["Cache-Control"] = "public, max-age=86400" if access.is_current_logo(stored) else "private, max-age=86400"
         # پیش‌نمایش PDF درون قاب همین سامانه نمایش داده می‌شود.
         response["X-Frame-Options"] = "SAMEORIGIN"
         return response

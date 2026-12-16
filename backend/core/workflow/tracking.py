@@ -1,6 +1,7 @@
 """
 پیگیری درخواست (4.7a): صفحه‌ی درخواست برای درخواست‌دهنده و شرکت‌کنندگان (همان دسترسی گفت‌وگو)، نمودار با مرحله‌های
-انجام‌شده و جاری، کارهای منتظر، تاریخچه، تأییدها با امضای «حساب من» تأییدکننده، و لغو درخواست تا پیش از نخستین تصمیم.
+انجام‌شده و جاری، کارهای منتظر، تاریخچه، تأییدها با امضای «حساب من» تأییدکننده، و لغو رسمی درخواست توسط
+درخواست‌دهنده تا پیش از تصمیم نهایی (بسته‌ی اصلاحی ۸-ب؛ سیاست پذیرفته‌شده‌ی سعید).
 """
 
 from __future__ import annotations
@@ -17,26 +18,22 @@ from .models import Event, Request, Task
 
 
 def can_cancel(user, request: Request) -> bool:
-    """درخواست‌دهنده یا ثبت‌کننده، تا وقتی هیچ مرحله‌ای تصمیم نگرفته است."""
-    return (
-        request.status == Request.Status.RUNNING
-        and user.pk in (request.requester_id, request.created_by_id)
-        and not request.events.filter(kind=Event.Kind.TASK).exists()
-    )
+    """درخواست‌دهنده یا ثبت‌کننده، تا پیش از تصمیم نهایی (درخواست هنوز در جریان است)."""
+    return request.status == Request.Status.RUNNING and user.pk in (request.requester_id, request.created_by_id)
 
 
 def cancel(request: Request, user, reason: str = "") -> Request:
     with transaction.atomic():
         request = Request.objects.select_for_update().get(pk=request.pk)
         if not can_cancel(user, request):
-            raise PermissionDenied("لغو فقط برای درخواست‌دهنده و تا پیش از نخستین تصمیم ممکن است.")
+            raise PermissionDenied("لغو فقط برای درخواست‌دهنده و تا پیش از تصمیم نهایی ممکن است.")
         waiting = list(request.tasks.filter(status=Task.Status.OPEN).prefetch_related("candidates"))
         request.tasks.filter(status=Task.Status.OPEN).update(status=Task.Status.CANCELLED)
         request.status, request.finished_at, request.wake_at = Request.Status.CANCELLED, timezone.now(), None
         request.save(update_fields=["status", "finished_at", "wake_at", "updated_at"])
         Event.objects.create(request=request, kind=Event.Kind.CANCELLED, actor=user, comment=reason.strip()[:500])
         people = {c for t in waiting for c in t.candidates.all()} - {user}
-        notify(people, "workflow.cancelled", process=request.process.title, number=request.number or "—", actor=str(user))
+        notify(people, "workflow.cancelled", url=f"/requests/{request.pk}", process=request.process.title, number=request.number or "—", actor=str(user))
     return request
 
 
@@ -66,6 +63,7 @@ def context(request: Request, user) -> dict:
             "id": t.pk,
             "title": t.title,
             "candidates": [str(c) for c in ([t.claimed_by] if t.claimed_by_id else t.candidates.all())],
+            "mine": service.acting_for(user, t)[0],
             "due_at": t.due_at,
             "overdue": bool(t.due_at and t.due_at <= now),
         }

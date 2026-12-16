@@ -47,7 +47,7 @@ def seed():
         )
     # نقش «کارشناس منابع انسانی» نمونه، گیرنده‌ی مرحله‌ی منابع انسانی فرایندهای آماده
     # نقش‌های نمونه‌ی مرحله‌های فرایندهای آماده: منابع انسانی، امور مالی (حسابدار) و مدیرعامل
-    roles = {"hr_role": Role.objects.filter(name="کارشناس منابع انسانی").first()}
+    roles = {"hr_role": Role.objects.filter(name="کارشناس منابع انسانی").first()}  # نقش آماده‌ی روز اول
     people = (
         ("finance_role", "امور مالی", "accountant"),
         ("ceo_role", "مدیرعامل", "ceo"),
@@ -55,7 +55,7 @@ def seed():
         ("assets_role", "اموال و تدارکات", "fin_manager"),
     )
     for key, name, username in people:
-        roles[key] = Role.objects.create(name=name, description="گیرنده‌ی مرحله‌ی فرایندهای آماده‌ی مالی")
+        roles[key], _ = Role.objects.get_or_create(name=name, defaults={"description": "گیرنده‌ی مرحله‌ی فرایندهای آماده‌ی مالی"})
         user = User.objects.filter(username=username).first()
         if user:
             user.roles.add(roles[key])

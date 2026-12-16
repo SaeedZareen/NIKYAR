@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from django.apps import apps
 from django.conf import settings
 from django.core.cache import cache
 from django.core.management import call_command
@@ -258,12 +259,92 @@ def _close(conn) -> None:
 
 
 def _load_at_state(alias: str, migrations: dict[str, list[str]], data: Path) -> None:
-    """پشتیبان jsonl: نسخه‌ی موقت تا همان migrationهای پشتیبان ساخته، خالی و سپس پر می‌شود."""
+    """پشتیبان jsonl: نسخه‌ی موقت تا همان migrationهای پشتیبان ساخته، خالی و سپس پر می‌شود.
+
+    درج خام بر اساس ستون‌های واقعی اسکیمای نسخه‌ی موقت است، نه loaddata با مدل‌های امروز؛
+    وگرنه پشتیبان قدیمی‌تر از هر AddField روی ستون تازه‌ای که در اسکیمای قدیمی نیست شکست می‌خورد.
+    جدول‌ها در تاریخچه rename نشده‌اند و حذف فیلد/مدل هم نبوده است، پس نگاشت مدل امروز به نام
+    جدول امن است؛ مدل یا فیلد ناشناخته یعنی پشتیبان خراب یا ناسازگار و خطای روشن می‌گیرد.
+    """
     for app, names in migrations.items():
         if names:
             call_command("migrate", app, names[-1], database=alias, verbosity=0, interactive=False)
     call_command("flush", database=alias, verbosity=0, interactive=False, inhibit_post_migrate=True)
-    call_command("loaddata", str(data), database=alias, verbosity=0)
+
+    conn = connections[alias]
+    columns: dict[str, set[str]] = {}
+
+    def staging_columns(table: str) -> set[str]:
+        if table not in columns:
+            with conn.cursor() as cursor:
+                cursor.execute(f"PRAGMA table_info({conn.ops.quote_name(table)})")
+                columns[table] = {row[1] for row in cursor.fetchall()}
+        return columns[table]
+
+    rows = []
+    m2m_rows = []
+    with data.open(encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                label, pk, fields = row["model"], row["pk"], row["fields"]
+            except (ValueError, KeyError, TypeError):
+                raise BusinessError("فایل داده‌ی پشتیبان خراب است؛ بازیابی متوقف شد.") from None
+            try:
+                model = apps.get_model(label)
+            except (LookupError, ValueError):
+                raise BusinessError(f"پشتیبان مدل ناشناخته‌ی «{label}» دارد؛ بازیابی متوقف شد.") from None
+            table = model._meta.db_table
+            existing = staging_columns(table)
+            if not existing:
+                raise BusinessError(f"جدول مدل «{label}» در اسکیمای پشتیبان نیست؛ بازیابی متوقف شد.")
+            concrete = {field.name: field for field in model._meta.concrete_fields}
+            m2m = {field.name: field for field in model._meta.many_to_many}
+            values = {model._meta.pk.column: pk}
+            for name, value in fields.items():
+                if name in m2m:
+                    field = m2m[name]
+                    if field.remote_field.through._meta.auto_created:
+                        m2m_rows.append((field, pk, value or []))
+                    continue
+                field = concrete.get(name)
+                if field is None:
+                    raise BusinessError(f"پشتیبان فیلد ناشناخته‌ی «{name}» در مدل «{label}» دارد؛ بازیابی متوقف شد.")
+                if field.column not in existing:
+                    continue  # ستون در اسکیمای زمان پشتیبان نبوده؛ پس از migrate با پیش‌فرض پر می‌شود
+                if field.is_relation:
+                    values[field.column] = value
+                else:
+                    # تبدیل از مسیر خود جنگو تا تاریخ‌زمان و Decimal روی SQLite بی‌صدا خراب نشوند
+                    values[field.column] = field.get_db_prep_save(field.to_python(value), conn)
+            rows.append((table, values))
+
+    # pragma داخل تراکنش بی‌اثر است؛ اول خاموش، بعد تراکنش، و بررسی یکپارچگی پیش از commit
+    with conn.cursor() as cursor:
+        cursor.execute("PRAGMA foreign_keys=OFF")
+    try:
+        with transaction.atomic(using=alias), conn.cursor() as cursor:
+            for table, values in rows:
+                cols = list(values)
+                sql = f"INSERT INTO {conn.ops.quote_name(table)} ({', '.join(conn.ops.quote_name(c) for c in cols)}) VALUES ({', '.join(['%s'] * len(cols))})"
+                cursor.execute(sql, [values[c] for c in cols])
+            for field, pk, targets in m2m_rows:
+                through = field.remote_field.through
+                table = through._meta.db_table
+                if not staging_columns(table):
+                    continue
+                source_col, target_col = field.m2m_column_name(), field.m2m_reverse_name()
+                sql = f"INSERT INTO {conn.ops.quote_name(table)} ({conn.ops.quote_name(source_col)}, {conn.ops.quote_name(target_col)}) VALUES (%s, %s)"
+                cursor.executemany(sql, [(pk, target) for target in targets])
+            cursor.execute("PRAGMA foreign_key_check")
+            violations = cursor.fetchall()
+            if violations:
+                raise BusinessError("داده‌ی پشتیبان یکپارچگی ارجاعی ندارد؛ بازیابی متوقف شد و پایگاه اصلی دست‌نخورده ماند.")
+    finally:
+        with conn.cursor() as cursor:
+            cursor.execute("PRAGMA foreign_keys=ON")
 
 
 def _replace_main(alias: str, staging_file: Path, tmp: Path) -> None:

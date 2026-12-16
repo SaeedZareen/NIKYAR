@@ -110,12 +110,34 @@ export function applyRules(def: FormDefinition, data: Record<string, unknown>): 
   return { values, state }
 }
 
-/** اعتبارسنجی بین فیلدها؛ قاعده‌ای که فیلدهایش پر نشده یا پنهان‌اند بررسی نمی‌شود (هم‌ارز form_rule_errors). */
+/** فیلدهایی که زیر عملگر «خالی/پر» (! یا !!) آمده‌اند؛ خالی بودنشان خودش موضوع قاعده است. */
+function emptinessVariables(logic: Logic, inside = false): Set<string> {
+  const found = new Set<string>()
+  const walk = (node: unknown, within: boolean) => {
+    if (Array.isArray(node)) node.forEach((item) => walk(item, within))
+    else if (node && typeof node === "object") {
+      const [op, args] = Object.entries(node)[0] ?? []
+      if (op === "var") {
+        const name = Array.isArray(args) ? args[0] : args
+        if (within && typeof name === "string") found.add(name.split(".")[0])
+      } else walk(args, within || op === "!" || op === "!!")
+    }
+  }
+  walk(logic, inside)
+  return found
+}
+
+/**
+ * اعتبارسنجی بین فیلدها؛ قاعده‌ای که فیلدهایش پر نشده یا پنهان‌اند بررسی نمی‌شود (هم‌ارز form_rule_errors)،
+ * مگر فیلدی که زیر «خالی/پر» آمده باشد، چون خالی بودنش دقیقاً همان چیزی است که قاعده می‌سنجد.
+ */
 export function formRuleErrors(def: FormDefinition, values: Record<string, unknown>, hidden: Set<string>): Record<string, string> {
   const errors: Record<string, string> = {}
   for (const rule of def.rules ?? []) {
     const names = [...variables(rule.condition)]
-    if (names.some((n) => !(n in values) || hidden.has(n))) continue
+    if (names.some((n) => hidden.has(n))) continue
+    const missing = names.filter((n) => !(n in values))
+    if (missing.length && !missing.every((n) => emptinessVariables(rule.condition).has(n))) continue
     const key = rule.field || "__form__"
     if (!truthy(evaluate(rule.condition, values))) errors[key] ??= rule.message
   }

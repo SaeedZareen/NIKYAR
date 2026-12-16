@@ -26,7 +26,7 @@ class LicenseStatusSerializer(serializers.Serializer):
     expires_on = JalaliDateField()
     days_left = serializers.IntegerField(help_text="منفی یعنی منقضی")
     expired = serializers.BooleanField()
-    warn = serializers.BooleanField(help_text="کمتر از ۳۰ روز مانده یا منقضی")
+    warn = serializers.BooleanField(help_text="۷ روز یا کمتر مانده یا منقضی (بنر روی صفحه‌ها)")
     max_users = serializers.IntegerField()
     active_users = serializers.IntegerField()
     org_name = serializers.CharField()
@@ -49,7 +49,7 @@ def _status_data(user) -> dict:
         "expires_on": s.expires_on,
         "days_left": s.days_left,
         "expired": s.expired,
-        "warn": s.days_left < service.WARN_DAYS,
+        "warn": s.days_left < service.BANNER_DAYS,
         "max_users": s.max_users,
         "active_users": service.active_users(),
         "org_name": s.org_name,

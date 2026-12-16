@@ -6,6 +6,8 @@ NIKYAR_SECRET_KEY        کلید امنیتی (اگر نباشد، یک‌با�
 NIKYAR_ALLOWED_HOSTS     نام‌ها/نشانی‌های مجاز، جداشده با ویرگول (پیش‌فرض: همه، برای شبکه‌ی داخلی)
 NIKYAR_DB_ENGINE         sqlite (پیش‌فرض) یا postgres؛ بر data/database.json (ابزار database-tool.bat) مقدم است
 NIKYAR_DB_NAME/USER/PASSWORD/HOST/PORT   برای PostgreSQL
+NIKYAR_NUM_PROXIES      شمار پروکسی معتبر جلوی سرور (پیش‌فرض ۰: سرآیند X-Forwarded-For نادیده گرفته می‌شود؛
+                        فقط اگر پروکسی معکوس سازمان آن را می‌نویسد، ۱ بگذارید تا IP واقعی کاربر دیده شود)
 """
 
 import json
@@ -160,8 +162,14 @@ WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.exists() else None
 
 
 def _static_headers(headers, path, url):
-    """کارگر سرویس (sw.js) هر بار از سرور بررسی می‌شود تا نسخه‌ی تازه پس از به‌روزرسانی بی‌درنگ جای قبلی را بگیرد."""
-    if url in ("/sw.js", "/offline.html"):
+    """
+    کش فایل‌های رابط کاربری: assetهای هش‌دار (/assets/) یک سال و immutable (نامشان با هر بیلد عوض می‌شود)؛
+    فایل‌های غیرهش‌دار (index، manifest، کارگر سرویس) هر بار از سرور بررسی می‌شوند تا نسخه‌ی تازه
+    پس از به‌روزرسانی بی‌درنگ جای قبلی را بگیرد. فشرده‌سازی gzip با compress_frontend.py پس از بیلد است.
+    """
+    if url.startswith("/assets/"):
+        headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif url in ("/", "/index.html", "/manifest.webmanifest", "/sw.js", "/offline.html"):
         headers["Cache-Control"] = "no-cache"
 
 
@@ -183,6 +191,9 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "core.kernel.api.exception_handler_fa",
     "SEARCH_PARAM": "search",
     "ORDERING_PARAM": "ordering",
+    # سقف تلاش ورود بر پایه‌ی IP است؛ X-Forwarded-For فقط از پروکسی معتبر سازمان پذیرفته می‌شود
+    # (وگرنه هر کس با جعل سرآیند سقف را دور می‌زند). پشت NAT ورود موفق سقف ندارد و فقط ناموفق شمرده می‌شود.
+    "NUM_PROXIES": int(os.environ.get("NIKYAR_NUM_PROXIES", "0")),
 }
 
 # مدت نشست، سقف تلاش ورود و سقف ثبت پیاپی فرم در «تنظیمات › سامانه و امنیت» است (core.settings.sections).

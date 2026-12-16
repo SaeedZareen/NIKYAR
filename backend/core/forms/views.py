@@ -207,7 +207,7 @@ class FormVersionDetailSerializer(FormVersionSerializer):
         return value
 
     def update(self, instance, validated_data):
-        return service.save_definition(instance, validated_data["definition"])
+        return service.save_definition(instance, validated_data["definition"], user=self.context["request"].user)
 
 
 class FormSubmissionSerializer(serializers.ModelSerializer):

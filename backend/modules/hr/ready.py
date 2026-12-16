@@ -46,17 +46,32 @@ def _note(label: str = "توضیح", required: bool = False) -> dict:
     return {"id": "note", "type": "textarea", "label": label, "required": required, "span": 2, "props": {"max_length": 500, "rows": 2}}
 
 
+def _correction(sections: list[dict]) -> tuple[str, ...]:
+    """فیلدهای قابل ویرایش درخواست‌دهنده در کار «اصلاح درخواست» (بسته‌ی ۸-الف): همه‌ی فیلدهای فرم جز مشخصات خودکار، پنهان و فقط‌خواندنی."""
+    return tuple(
+        f["id"]
+        for section in sections
+        for f in section["fields"]
+        if f["type"] not in ("submitter", "hidden") and not f.get("readonly") and not f.get("prefill")
+    )
+
+
+def _hr_step(sections: list[dict], title: str = "بررسی منابع انسانی") -> Step:
+    """مرحله‌ی منابع انسانی با تصمیم «بازگشت برای اصلاح» به درخواست‌دهنده."""
+    return Step("hr", title, HR, correction_fields=_correction(sections))
+
+
 def _build(code: str, kind: str, sections: list[dict], fields: dict) -> dict:
-    steps = [Step("manager", "تأیید مدیر مستقیم", MANAGER), Step("hr", "بررسی منابع انسانی", HR)]
+    steps = [Step("manager", "تأیید مدیر مستقیم", MANAGER), _hr_step(sections)]
     record = Action("record", "ثبت در پرونده‌ی پرسنلی", {"type": "hr.record", "kind": kind, "fields": {**fields, "note": "note"}})
     return {"form": {"sections": sections}, "bpmn": chain(code, steps, [record]), "category": "hr", "number_pattern": "{year}/{seq:4}"}
 
 
 def _letter(code: str, letter: str, fields: list[dict], mapping: dict) -> dict:
     """نامه‌ها مستقیم به منابع انسانی می‌روند و پس از تأیید با امضای همان کارشناس صادر می‌شوند."""
-    steps = [Step("hr", "بررسی و صدور منابع انسانی", HR)]
-    issue = Action("letter", "صدور نامه", {"type": "hr.letter", "letter": letter, "fields": mapping})
     sections = [_employee_section(), _section([*fields, _note("توضیح برای منابع انسانی")])]
+    steps = [_hr_step(sections, "بررسی و صدور منابع انسانی")]
+    issue = Action("letter", "صدور نامه", {"type": "hr.letter", "letter": letter, "fields": mapping})
     return {"form": {"sections": sections}, "bpmn": chain(code, steps, [issue]), "category": "hr", "number_pattern": "{year}/{seq:4}"}
 
 
@@ -179,7 +194,7 @@ NEEDS_CEO = {"id": "needs_ceo", "type": "hidden", "label": "نیاز به تأی
 
 def _finance(code: str, kind: str, fields: list[dict], mapping: dict, ceo: bool = True) -> dict:
     """مدیر مستقیم ← منابع انسانی ← امور مالی ← (بالای سقف) مدیرعامل ← ثبت در پرونده."""
-    items: list = [Step("manager", "تأیید مدیر مستقیم", MANAGER), Step("hr", "بررسی منابع انسانی", HR), Step("finance", "بررسی امور مالی", FINANCE)]
+    items: list = [Step("manager", "تأیید مدیر مستقیم", MANAGER), _hr_step([_section(fields)]), Step("finance", "بررسی امور مالی", FINANCE)]
     if ceo:
         items += [
             Action("threshold", "بررسی سقف تأیید مدیرعامل", {"type": "hr.threshold", "fields": {"amount": "amount", "flag": "needs_ceo"}}),
@@ -449,7 +464,7 @@ def correction() -> dict:
         _note("توضیح یا مدرک"),
     ]
     items = [
-        Step("hr", "بررسی منابع انسانی", HR),
+        _hr_step([_section(fields)]),
         Action("correct", "اصلاح اطلاعات پرونده", {"type": "hr.correct", "fields": {"item": "item", "value": "value"}}),
     ]
     sections = [_employee_section(), _section(fields)]
@@ -557,7 +572,7 @@ def training() -> dict:
     ]
     items = [
         Step("manager", "تأیید مدیر مستقیم", MANAGER),
-        Step("hr", "بررسی منابع انسانی", HR),
+        _hr_step([_section(fields)]),
         _record("training", {"subject": "subject", "period": "period"}),
     ]
     return _process("hr-training", [_employee_section(), _section(fields)], items)
@@ -565,7 +580,7 @@ def training() -> dict:
 
 def suggestion() -> dict:
     fields = [_subject("موضوع"), _note("شرح پیشنهاد یا انتقاد", required=True)]
-    items = [Step("hr", "بررسی منابع انسانی", HR), _record("suggestion", {"subject": "subject"})]
+    items = [_hr_step([_section(fields)]), _record("suggestion", {"subject": "subject"})]
     return _process("hr-suggestion", [_employee_section(), _section(fields)], items)
 
 
@@ -577,7 +592,7 @@ def complaint() -> dict:
         _note("شرح شکایت", required=True),
     ]
     # محرمانه: در پرونده ثبت نمی‌شود (مدیر واحد پرونده را می‌بیند و ممکن است طرف شکایت باشد)؛ فقط منابع انسانی می‌بیند
-    items = [Step("hr", "بررسی منابع انسانی", HR)]
+    items = [_hr_step([_section(fields)])]
     return _process("hr-complaint", [_employee_section(), _section(fields)], items)
 
 
@@ -605,7 +620,7 @@ def accident() -> dict:
         {"id": "attachment", "type": "attachment", "label": "عکس یا گزارش پزشکی", "span": 2, "props": {"multiple": True}},
         _note("شرح کامل و اقدام‌های انجام‌شده", required=True),
     ]
-    items = [Step("hr", "بررسی منابع انسانی", HR), _record("accident", {"employee": "employee", "date": "date", "subject": "subject"})]
+    items = [_hr_step([_section(fields)]), _record("accident", {"employee": "employee", "date": "date", "subject": "subject"})]
     return _process("hr-accident", [_requester_section(), _section(fields)], items)
 
 

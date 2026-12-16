@@ -104,6 +104,16 @@ const DISPLAY_TYPES: ReadonlySet<FieldType> = new Set(["heading", "paragraph", "
 
 export const isDisplay = (field: FieldDef) => DISPLAY_TYPES.has(field.type)
 
+/**
+ * مقدار فیلد محاسبه‌ای برای نمایش: نتیجه‌ی زنده‌ی قاعده‌ها اگر هست، وگرنه مقدار ذخیره‌شده‌ی سرور در داده.
+ * چاپ و مشاهده‌ی درخواست قاعده‌ی زنده ندارند؛ بی این بازگشت، «جمع کل» چاپ خالی (—) می‌شد (بسته‌ی ۷).
+ */
+export function calculatedValue(field: FieldDef, data: Record<string, unknown>, live?: Record<string, number>): number | undefined {
+  if (live && typeof live[field.id] === "number") return live[field.id]
+  const stored = data[field.id]
+  return typeof stored === "number" ? stored : undefined
+}
+
 function valueFields(definition: FormDefinition): FieldDef[] {
   return definition.sections.flatMap((s) => s.fields).filter((f) => !isDisplay(f))
 }

@@ -9,29 +9,25 @@
 
 from __future__ import annotations
 
-import csv
-import io
 import re
-from datetime import date, datetime
 
 import jdatetime
 from django.db import transaction
-from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Font
 from rest_framework.exceptions import ErrorDetail
 
 from core.audit.models import AuditLog
 from core.audit.service import diff, record, snapshot
 from core.forms import custom_fields
 from core.forms import engine as form_engine
+from core.kernel import spreadsheet
 from core.kernel.api import BusinessError
 from core.kernel.validators import only_digits
 from core.lookups.models import LookupItem
 from core.org.models import OrgUnit
 
+from . import linking
 from .models import Employee
 
-MAX_ROWS = 2000
 GENDERS = {"male": "مرد", "female": "زن"}
 MARITAL = {"single": "مجرد", "married": "متأهل"}
 STATUS = {"active": "شاغل", "separated": "پایان همکاری"}
@@ -77,49 +73,11 @@ def columns() -> list[dict]:
 # ─── خواندن فایل ─────────────────────────────────────────────────────────
 
 
-def _cell(value) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, datetime):
-        value = value.date()
-    if isinstance(value, date):
-        return jdatetime.date.fromgregorian(date=value).strftime("%Y/%m/%d")
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    return str(value).strip()
-
-
-def read_rows(upload) -> tuple[list[str], list[list[str]]]:
-    """سرستون‌ها و ردیف‌ها (رشته) از xlsx یا csv؛ ردیف‌های کاملاً خالی کنار گذاشته می‌شوند."""
-    name = (upload.name or "").lower()
-    try:
-        if name.endswith(".csv"):
-            text = upload.read().decode("utf-8-sig")
-            table = [list(r) for r in csv.reader(io.StringIO(text))]
-        elif name.endswith(".xlsx"):
-            sheet = load_workbook(upload, read_only=True, data_only=True).worksheets[0]
-            table = [[_cell(v) for v in row] for row in sheet.iter_rows(values_only=True)]
-        else:
-            raise BusinessError("فقط فایل اکسل (xlsx) یا CSV پذیرفته می‌شود.")
-    except BusinessError:
-        raise
-    except Exception:  # فایل خراب یا قالب نادرست؛ پیام عمومی فارسی
-        raise BusinessError("فایل خوانده نشد؛ آن را در اکسل باز و دوباره با قالب xlsx ذخیره کنید.") from None
-    table = [[str(c).strip() for c in row] for row in table]
-    table = [row for row in table if any(row)]
-    if not table:
-        raise BusinessError("فایل خالی است.")
-    headers, rows = table[0], table[1:]
-    if len(rows) > MAX_ROWS:
-        raise BusinessError(f"در هر فایل حداکثر {MAX_ROWS:,} ردیف پذیرفته می‌شود.".replace(",", "٬"))
-    return headers, [row + [""] * (len(headers) - len(row)) for row in rows]
+read_rows = spreadsheet.read_rows
 
 
 def suggest(headers: list[str]) -> dict[str, str]:
-    """نگاشت پیشنهادی: سرستون ← کلید فیلدی که عنوانش (بی فاصله و نیم‌فاصله) همان است."""
-    norm = lambda s: re.sub(r"[\s‌‌]+", "", s or "")  # noqa: E731
-    by_label = {norm(c["label"]): c["key"] for c in columns()}
-    return {h: by_label[norm(h)] for h in headers if norm(h) in by_label}
+    return spreadsheet.suggest_mapping(headers, columns())
 
 
 # ─── تبدیل هر ردیف ───────────────────────────────────────────────────────
@@ -225,7 +183,7 @@ def _first(detail) -> str:
 
 
 def run(upload, mapping: dict[str, str], request, commit: bool) -> dict:
-    """هر ردیف: {row, national_code, name, action: create|update|error, errors: {عنوان ستون: پیام}}؛ ثبت فقط ردیف‌های درست."""
+    """هر ردیف: {row, national_code, name, action, errors, link_note}؛ ثبت فقط ردیف‌های درست و اتصال خودکار به حساب با موبایل یکتا."""
     from .serializers import EmployeeDetailSerializer
 
     headers, rows = read_rows(upload)
@@ -255,17 +213,27 @@ def run(upload, mapping: dict[str, str], request, commit: bool) -> dict:
             except BusinessError as exc:
                 errors.update({f"extra.{k}": v for k, v in exc.fields.items()} or {"__row__": str(exc.detail)})
         name = f"{values.get('first_name', '') or (instance.first_name if instance else '')} {values.get('last_name', '') or (instance.last_name if instance else '')}".strip()
-        result = {"row": index, "national_code": national, "name": name, "action": "update" if instance else "create"}
+        probe = instance or Employee(mobile=data.get("mobile") or "")
+        if instance is not None and "mobile" in data:
+            probe = Employee(pk=instance.pk, mobile=data.get("mobile") or "", user_id=instance.user_id)
+        result = {
+            "row": index,
+            "national_code": national,
+            "name": name,
+            "action": "update" if instance else "create",
+            "link_note": "" if errors else linking.link_employee(probe, commit=False),
+        }
         if errors:
             result.update(action="error", errors={labels.get(k, "ردیف"): v for k, v in errors.items()})
         else:
-            valid.append((serializer, extra, instance))
+            valid.append((serializer, extra, instance, result))
         results.append(result)
     if commit and valid:
         with transaction.atomic():
-            for serializer, extra, instance in valid:
+            for serializer, extra, instance, result in valid:
                 before = snapshot(instance) if instance else {}
                 employee = serializer.save()
+                result["link_note"] = linking.link_employee(employee, commit=True)
                 if any(k.startswith("extra.") for k in keys.values()) and extra != employee.extra:
                     employee.extra = extra
                     employee.save(update_fields=["extra", "updated_at"])
@@ -279,29 +247,11 @@ def run(upload, mapping: dict[str, str], request, commit: bool) -> dict:
 # ─── فایل نمونه و خروجی ──────────────────────────────────────────────────
 
 
-def _book(headers: list[str]) -> tuple[Workbook, object]:
-    book = Workbook()
-    sheet = book.active
-    sheet.title = "پرونده‌ها"
-    sheet.sheet_view.rightToLeft = True
-    sheet.append(headers)
-    for cell in sheet[1]:
-        cell.font = Font(bold=True)
-    for i in range(1, len(headers) + 1):
-        sheet.column_dimensions[sheet.cell(row=1, column=i).column_letter].width = 18
-    return book, sheet
+def _book(headers: list[str]):
+    return spreadsheet.make_book(headers, "پرونده‌ها")
 
 
-def _bytes(book: Workbook) -> bytes:
-    # هر متن آغازشده با «=» را openpyxl فرمول می‌نویسد؛ داده‌ی کاربر (نام، واحد، فیلد دلخواه) هرگز فرمول اجرا نکند
-    for sheet in book.worksheets:
-        for row in sheet.iter_rows():
-            for cell in row:
-                if cell.data_type == "f":
-                    cell.data_type = "s"
-    out = io.BytesIO()
-    book.save(out)
-    return out.getvalue()
+_bytes = spreadsheet.book_bytes
 
 
 def template() -> bytes:
