@@ -72,7 +72,7 @@ def evaluate(logic, data: dict):
     """اجرای عبارت؛ خطای اجرا (مثلاً تقسیم بر صفر یا نوع ناسازگار) ← null."""
     try:
         return jsonLogic(logic, data, OPERATIONS)
-    except (TypeError, ValueError, ZeroDivisionError, ReferenceError, ArithmeticError):
+    except (TypeError, ValueError, ZeroDivisionError, ReferenceError, ArithmeticError, RecursionError):
         return None
 
 
@@ -81,27 +81,34 @@ def truthy(value) -> bool:
 
 
 def variables(logic) -> set[str]:
-    """شناسه‌ی فیلدهایی که عبارت به آن‌ها اشاره می‌کند."""
+    """شناسه‌ی فیلدهایی که عبارت به آن‌ها اشاره می‌کند (پیمایش بی بازگشت؛ عبارت عمیق قدیمی هم امن است)."""
     found: set[str] = set()
-    if isinstance(logic, list):
-        for item in logic:
-            found |= variables(item)
-    elif isinstance(logic, dict) and len(logic) == 1:
-        op, args = next(iter(logic.items()))
-        if op == "var":
-            name = args[0] if isinstance(args, list) and args else args
-            if isinstance(name, str):
-                found.add(name.split(".")[0])
-        else:
-            found |= variables(args)
+    stack = [logic]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            stack.extend(node)
+        elif isinstance(node, dict) and len(node) == 1:
+            op, args = next(iter(node.items()))
+            if op == "var":
+                name = args[0] if isinstance(args, list) and args else args
+                if isinstance(name, str):
+                    found.add(name.split(".")[0])
+            else:
+                stack.append(args)
     return found
 
 
-def check_logic(logic, known: set[str], tables: dict[str, set[str]] | None = None) -> str | None:
+MAX_LOGIC_DEPTH = 50
+
+
+def check_logic(logic, known: set[str], tables: dict[str, set[str]] | None = None, _depth: int = 0) -> str | None:
     """ساختار عبارت و فیلدهای آن را می‌سنجد؛ پیام فارسی یا None. tables: ستون‌های عددی هر گروه (برای sum_of)."""
+    if _depth > MAX_LOGIC_DEPTH:
+        return "قاعده بیش از حد تو در تو است؛ آن را ساده‌تر کنید."
     if isinstance(logic, list):
         for item in logic:
-            if msg := check_logic(item, known, tables):
+            if msg := check_logic(item, known, tables, _depth + 1):
                 return msg
         return None
     if isinstance(logic, dict):
@@ -117,7 +124,7 @@ def check_logic(logic, known: set[str], tables: dict[str, set[str]] | None = Non
             return None
         if op == "sum_of":
             return _check_sum(args, tables or {})
-        return check_logic(args, known, tables)
+        return check_logic(args, known, tables, _depth + 1)
     if logic is None or isinstance(logic, (str, int, float, bool)):
         return None
     return "قاعده ساختار درستی ندارد."
@@ -197,15 +204,39 @@ def apply(definition: dict, data: dict) -> tuple[dict, RuleState]:
     return values, state
 
 
+def _emptiness_variables(logic, inside: bool = False) -> set[str]:
+    """فیلدهایی که زیر عملگر «خالی/پر» (! یا !!) آمده‌اند؛ خالی بودنشان خودش موضوع قاعده است."""
+    found: set[str] = set()
+    stack = [(logic, inside)]
+    while stack:
+        node, under = stack.pop()
+        if isinstance(node, list):
+            stack.extend((item, under) for item in node)
+        elif isinstance(node, dict) and len(node) == 1:
+            op, args = next(iter(node.items()))
+            if op == "var":
+                if under:
+                    name = args[0] if isinstance(args, list) and args else args
+                    if isinstance(name, str):
+                        found.add(name.split(".")[0])
+            else:
+                stack.append((args, under or op in ("!", "!!")))
+    return found
+
+
 def form_rule_errors(definition: dict, values: dict, hidden: set[str]) -> dict[str, str]:
     """
     اعتبارسنجی بین فیلدها: قاعده‌ای که شرطش نادرست است پیامش را زیر فیلد خودش می‌گذارد. قاعده‌ای که فیلدهایش
-    هنوز پر نشده یا پنهان‌اند بررسی نمی‌شود (پر کردن را «الزامی» می‌سنجد).
+    هنوز پر نشده یا پنهان‌اند بررسی نمی‌شود (پر کردن را «الزامی» می‌سنجد)؛ مگر فیلدی که زیر «خالی/پر» آمده
+    باشد، چون خالی بودنش دقیقاً همان چیزی است که قاعده می‌سنجد (بسته‌ی اصلاحی ۴-ز: «خرید بزرگ ← کد بودجه»).
     """
     errors: dict[str, str] = {}
     for rule in definition.get("rules", []):
         names = variables(rule["condition"])
-        if any(n not in values or n in hidden for n in names):
+        if any(n in hidden for n in names):
+            continue
+        missing = {n for n in names if n not in values}
+        if missing and not missing <= _emptiness_variables(rule["condition"]):
             continue
         if not truthy(evaluate(rule["condition"], values)):
             errors.setdefault(rule.get("field") or "__form__", rule["message"])

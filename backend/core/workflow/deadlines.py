@@ -128,7 +128,33 @@ def run(now=None) -> str:
     from . import service
 
     fired = service.fire_timers(now)
-    return f"{reminded} reminders, {escalated} escalations, {fired} timers"
+    stuck = detect_stuck()
+    return f"{reminded} reminders, {escalated} escalations, {fired} timers, {stuck} stuck"
+
+
+def detect_stuck() -> int:
+    """
+    آشکارساز درخواست گیرکرده (بسته‌ی اصلاحی ۴-ه): در جریان، بی کار باز منتظر و بی انتظار زمان‌دار
+    (wake_at). نشانه و اعلان به مدیران فرایند یک بار برای هر گیرکردن؛ درخواست منتظر کار یا تایمر گیرکرده نیست.
+    """
+    from django.db.models import Exists, OuterRef
+
+    from . import service
+
+    open_task = Task.objects.filter(request=OuterRef("pk"), status=Task.Status.OPEN)
+    candidates = (
+        Request.objects.filter(status=Request.Status.RUNNING, wake_at__isnull=True, stuck_at__isnull=True).exclude(Exists(open_task)).select_related("process")
+    )
+    found = 0
+    for request in candidates:
+        with transaction.atomic():
+            locked = Request.objects.select_for_update().select_related("process").get(pk=request.pk)
+            if locked.status != Request.Status.RUNNING or locked.wake_at is not None or locked.tasks.filter(status=Task.Status.OPEN).exists():
+                continue
+            if service.mark_stuck(locked, "درخواست در جریان است ولی نه کار منتظری دارد نه انتظار زمان‌دار؛ از «مدیریت درخواست‌ها» بررسی و نجاتش دهید."):
+                locked.save(update_fields=["stuck_at", "updated_at"])
+                found += 1
+    return found
 
 
 def escalate(task: Task) -> None:

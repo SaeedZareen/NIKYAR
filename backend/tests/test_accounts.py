@@ -34,9 +34,10 @@ class TestSession:
         assert AuditLog.objects.get().action == "login_failed"
 
     def test_login_is_throttled(self, make_user):
+        # سقف روی ورود ناموفق است (پیش‌فرض ۶۰/دقیقه از هر IP)؛ ورود موفق شمرده نمی‌شود
         c = APIClient()
-        codes = [c.post("/api/auth/session/", {"username": "x", "password": "y"}, format="json").status_code for _ in range(11)]
-        assert codes[-1] == 429
+        codes = [c.post("/api/auth/session/", {"username": "x", "password": "y"}, format="json").status_code for _ in range(61)]
+        assert codes[-1] == 429 and 429 not in codes[:60]
 
     def test_change_password(self, make_user, client_for):
         user = make_user("reza")

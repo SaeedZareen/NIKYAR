@@ -4,9 +4,12 @@
     شروع ← مرحله‌ی ۱ ← (تأیید) مرحله‌ی ۲ ← … ← اقدام‌های خودکار ← پایان «انجام شد»
                   └ (رد) پایان «رد شد»
 
-هر مرحله تصمیم «تأیید» و «رد» (با یادداشت الزامی) دارد. مرحله‌ی شرطی (Step.when، مثل «تأیید مدیرعامل» فقط بالای سقف
-مبلغ) پیش از خودش دروازه‌ای دارد که در غیر آن حالت از مرحله می‌گذرد. مرحله‌ها و اقدام‌ها به همان ترتیب داده‌شده
-پشت هم می‌آیند. فایل ساخته‌شده همان فایل فرایندساز است و پس از نصب با فرایندساز تغییر می‌کند.
+هر مرحله تصمیم «تأیید» و «رد» (با یادداشت الزامی) دارد. مرحله‌ای که correction_fields دارد تصمیم سوم «بازگشت برای
+اصلاح» (با یادداشت الزامی) هم دارد: درخواست به کار «اصلاح درخواست» نزد خود درخواست‌دهنده می‌رود، او همان فیلدها را
+ویرایش و «ارسال دوباره» می‌کند و درخواست به همان مرحله برمی‌گردد (بسته‌ی اصلاحی ۸-الف؛ همان ساختار الگوی خرید).
+مرحله‌ی شرطی (Step.when، مثل «تأیید مدیرعامل» فقط بالای سقف مبلغ) پیش از خودش دروازه‌ای دارد که در غیر آن حالت از
+مرحله می‌گذرد. مرحله‌ها و اقدام‌ها به همان ترتیب داده‌شده پشت هم می‌آیند. فایل ساخته‌شده همان فایل فرایندساز است و
+پس از نصب با فرایندساز تغییر می‌کند.
 """
 
 from __future__ import annotations
@@ -16,6 +19,12 @@ from dataclasses import dataclass, field
 from xml.sax.saxutils import quoteattr
 
 DECISIONS = [{"value": "approve", "label": "تأیید"}, {"value": "reject", "label": "رد", "comment": "required"}]
+RETURN_DECISIONS = [
+    {"value": "approve", "label": "تأیید"},
+    {"value": "return", "label": "بازگشت برای اصلاح", "comment": "required"},
+    {"value": "reject", "label": "رد", "comment": "required"},
+]
+RESUBMIT_DECISIONS = [{"value": "resubmit", "label": "ارسال دوباره"}]
 
 
 @dataclass(frozen=True)
@@ -28,6 +37,8 @@ class Step:
     # مرحله‌ی شرطی: (فیلد فرم، مقدار)؛ فقط وقتی فیلد این مقدار را دارد اجرا می‌شود
     when: tuple[str, str] | None = None
     when_label: str = ""
+    # فیلدهایی که درخواست‌دهنده در کار «اصلاح درخواست» ویرایش می‌کند؛ خالی یعنی مرحله تصمیم بازگشت ندارد
+    correction_fields: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -48,6 +59,7 @@ def _equals(name: str, value: str) -> tuple[dict, str]:
 
 
 APPROVED = _equals("decision", "approve")
+RETURNED = _equals("decision", "return")
 
 
 def chain(code: str, steps: list[Step], actions: list[Action] = ()) -> str:
@@ -117,9 +129,11 @@ def sequence(code: str, items: list[Step | Action]) -> str:
         else:
             x += 130
             connect(tid)
-        props = _props(assignee=item.assignee, decisions=DECISIONS, fields=item.fields)
+        decisions = RETURN_DECISIONS if item.correction_fields else DECISIONS
+        props = _props(assignee=item.assignee, decisions=decisions, fields=item.fields)
         nodes.append((tid, "task", f'<bpmn:userTask id="{tid}" name={quoteattr(item.name)}><bpmn:extensionElements>{props}</bpmn:extensionElements>'))
         shape(tid, "task", x, y)
+        task_x = x
         x += 120
         nodes.append((gid, "gateway", f'<bpmn:exclusiveGateway id="{gid}" name={quoteattr("نظر " + item.name)} default="__DEFAULT_{gid}__">'))
         shape(gid, "gateway", x, y)
@@ -127,6 +141,14 @@ def sequence(code: str, items: list[Step | Action]) -> str:
         nodes.append((rid, "end", f'<bpmn:endEvent id="{rid}" name="رد شد"><bpmn:extensionElements>{_props(outcome="rejected")}</bpmn:extensionElements>'))
         shape(rid, "event", x, y - 110)
         defaults[gid] = flow(gid, rid)
+        if item.correction_fields:
+            # «بازگشت برای اصلاح»: کار اصلاح نزد درخواست‌دهنده (زیر دروازه) و برگشت به همین مرحله
+            fid = f"Task_fix_{item.id}"
+            fix_props = _props(assignee={"type": "requester"}, decisions=RESUBMIT_DECISIONS, fields={name: "edit" for name in item.correction_fields})
+            nodes.append((fid, "task", f'<bpmn:userTask id="{fid}" name="اصلاح درخواست"><bpmn:extensionElements>{fix_props}</bpmn:extensionElements>'))
+            shape(fid, "task", (task_x + x) // 2, y + 140)
+            flow(gid, fid, "بازگشت برای اصلاح", RETURNED)
+            flow(fid, tid, "ارسال دوباره")
         pending = [(gid, "approve"), *skip]
     x += 130
     nodes.append(("End_done", "end", '<bpmn:endEvent id="End_done" name="انجام شد">'))
@@ -157,6 +179,8 @@ def sequence(code: str, items: list[Step | Action]) -> str:
             points = [(ax, ay + ah // 2), (ax, low), (bx, low), (bx, by + bh // 2)]
         elif ay == by:
             points = [(ax + aw // 2, ay), (bx - bw // 2, by)]
+        elif by > ay:
+            points = [(ax, ay + ah // 2), (bx, by - bh // 2)]
         else:
             points = [(ax, ay - ah // 2), (bx, by + bh // 2)]
         waypoints = "".join(f'<di:waypoint x="{px}" y="{py}"/>' for px, py in points)

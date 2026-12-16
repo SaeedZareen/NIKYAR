@@ -42,8 +42,8 @@ class FileRefField(serializers.CharField):
             return ""
         return StoredFile.objects.filter(pk=value).values_list("name", flat=True).first() or "فایل حذف‌شده"
 
-    def on_change(self, old, new) -> None:
+    def on_change(self, old, new, user=None) -> None:
         if new:
-            service.claim(new, public=self.public, extensions=self.extensions, field=self.field_name)
+            service.claim(new, user=user, public=self.public, extensions=self.extensions, field=self.field_name)
         # فایل قبلی پس از ثبت قطعی حذف می‌شود تا با برگشت تراکنش از دست نرود.
         transaction.on_commit(lambda: service.release(old))

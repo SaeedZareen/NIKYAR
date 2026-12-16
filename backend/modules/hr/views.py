@@ -1,5 +1,7 @@
 from django.db import transaction
+from django.db.models import Prefetch
 from django.http import HttpResponse
+from django.utils import timezone
 from django.utils.http import content_disposition_header
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -15,6 +17,7 @@ from core.files.service import release
 from core.forms import custom_fields
 from core.forms.engine import compile_schema
 from core.kernel.api import HasPerm, MultiValueFilter
+from core.org.models import Assignment
 
 from . import access, excel, reports
 from .letter_texts import PLACEHOLDERS
@@ -137,7 +140,11 @@ class EmployeeViewSet(AuditedModelViewSet):
             employees = access.visible(self.request.user)
         else:
             employees = access.visible(self.request.user) if access.can_manage(self.request.user) else access.visible(self.request.user).none()
-        return employees.select_related("employment_type", "separation_reason", "unit", "user")
+        # انتصاب جاری کاربر متصل یکجا خوانده می‌شود؛ وگرنه ستون «سمت» به‌ازای هر پرونده یک کوئری می‌گیرد
+        current = Assignment.objects.current(timezone.localdate()).select_related("position__unit").order_by("-is_primary", "-start_date")
+        return employees.select_related("employment_type", "separation_reason", "unit", "user").prefetch_related(
+            Prefetch("user__assignments", queryset=current, to_attr="current_assignments")
+        )
 
 
 class RecordViewSet(AuditedModelViewSet):

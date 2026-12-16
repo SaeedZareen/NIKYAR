@@ -4,11 +4,14 @@ from django.contrib.auth import authenticate, logout, password_validation, updat
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Count, Prefetch
+from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.http import content_disposition_header
 from django.views.decorators.csrf import ensure_csrf_cookie
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
-from rest_framework import filters, generics, permissions, serializers, status
+from rest_framework import filters, generics, parsers, permissions, serializers, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -26,9 +29,21 @@ from core.notifications.service import notify
 from core.org.models import Assignment
 from core.settings.service import read as read_settings
 
-from . import challenges, directory, security
+from . import challenges, directory, security, user_import
 from .models import LoginChallenge, Role, User, UserSession
-from .serializers import ChangePasswordSerializer, LoginSerializer, MeSerializer, PermissionGroupSerializer, ProfileSerializer, RoleSerializer, UserSerializer
+from .serializers import (
+    ChangePasswordSerializer,
+    LoginSerializer,
+    MeSerializer,
+    PermissionGroupSerializer,
+    ProfileSerializer,
+    RoleSerializer,
+    UserImportInspectResultSerializer,
+    UserImportInspectSerializer,
+    UserImportResultSerializer,
+    UserImportRunSerializer,
+    UserSerializer,
+)
 
 
 class ChallengeSerializer(serializers.Serializer):
@@ -37,7 +52,7 @@ class ChallengeSerializer(serializers.Serializer):
 
 
 class LoginThrottle(SimpleRateThrottle):
-    """سقف تلاش ورود از هر نشانی IP در دقیقه (در برابر حدس گذرواژه؛ تنظیمات › سامانه و امنیت)."""
+    """سقف تلاش کد ورود/بازیابی از هر نشانی IP در دقیقه (تنظیمات › سامانه و امنیت)."""
 
     scope = "login"
 
@@ -48,6 +63,44 @@ class LoginThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
+class FailedLoginThrottle(SimpleRateThrottle):
+    """
+    سقف ورود **ناموفق** از هر نشانی IP در دقیقه؛ ورود موفق شمرده نمی‌شود تا سازمان پشت یک
+    NAT/پروکسی در موج صبحگاهی قفل نشود. حفاظت حدس گذرواژه با همین سقف + قفل حساب می‌ماند.
+    """
+
+    scope = "login-failed"
+    window = 60
+
+    def get_rate(self):
+        return f"{read_settings('system')['login_fail_rate']}/min"
+
+    def _key(self, request) -> str:
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+
+    def allow_request(self, request, view):
+        self.key = self._key(request)
+        self.history = self.cache.get(self.key, [])
+        now = self.timer()
+        self.history = [at for at in self.history if at > now - self.window]
+        self.num_requests, self.duration = self.parse_rate(self.get_rate())
+        return len(self.history) < self.num_requests
+
+    def wait(self):
+        if not self.history:
+            return None
+        return self.window - (self.timer() - self.history[0])
+
+    @classmethod
+    def record_failure(cls, request) -> None:
+        throttle = cls()
+        key = throttle._key(request)
+        now = throttle.timer()
+        history = [at for at in throttle.cache.get(key, []) if at > now - cls.window]
+        history.append(now)
+        throttle.cache.set(key, history, cls.window)
+
+
 @method_decorator(ensure_csrf_cookie, name="get")
 class SessionView(APIView):
     """GET: کاربر فعلی (یا ۲۰۴ بدون محتوا اگر وارد نشده) و تنظیم کوکی CSRF. POST: ورود. DELETE: خروج."""
@@ -55,7 +108,7 @@ class SessionView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get_throttles(self):
-        return [LoginThrottle()] if self.request.method == "POST" else []
+        return [FailedLoginThrottle()] if self.request.method == "POST" else []
 
     @extend_schema(responses={200: MeSerializer, 204: None})
     def get(self, request):
@@ -73,10 +126,12 @@ class SessionView(APIView):
         account = User.objects.filter(username=username, is_active=True).first()
         if account and (until := security.locked_until(account)):
             # حتی با گذرواژه‌ی درست؛ تا پایان قفل یا بازکردن آن به دست راهبر
+            FailedLoginThrottle.record_failure(request)
             record(request, AuditLog.Action.LOGIN_FAILED, label=username)
             raise BusinessError(f"حساب شما پس از چند تلاش ناموفق تا {jalali_datetime(until)} قفل است. برای بازکردن زودتر به راهبر سامانه خبر دهید.")
         user = authenticate(request, username=username, password=s.validated_data["password"])
         if user is None:
+            FailedLoginThrottle.record_failure(request)
             record(request, AuditLog.Action.LOGIN_FAILED, label=username)
             if directory_error := getattr(request, "directory_error", ""):
                 raise BusinessError(directory_error)
@@ -289,7 +344,8 @@ class UserLookupView(generics.ListAPIView):
     serializer_class = UserLookupSerializer
     pagination_class = None
     filter_backends = [filters.SearchFilter, PersianOrderingFilter]
-    search_fields = ["username", "first_name", "last_name", "mobile"]
+    # موبایل و ایمیل در جست‌وجوی عمومی نیستند؛ وگرنه رقم‌به‌رقم قابل کشف‌اند.
+    search_fields = ["username", "first_name", "last_name"]
     ordering = ["last_name", "first_name"]
 
     def get_queryset(self):
@@ -335,7 +391,7 @@ class ProfileView(APIView):
     @transaction.atomic
     def patch(self, request):
         user = request.user
-        s = ProfileSerializer(user, data=request.data, partial=True)
+        s = ProfileSerializer(user, data=request.data, partial=True, context={"request": request})
         s.is_valid(raise_exception=True)
         before = snapshot(user)
         s.save()
@@ -434,6 +490,30 @@ class UserViewSet(AuditedModelViewSet):
         count = security.end_sessions(UserSession.objects.filter(user=user))
         record(request, AuditLog.Action.UPDATE, user, {"sessions": {"label": "ورودهای باز", "old": str(count), "new": "همه بسته شد"}})
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request={"multipart/form-data": UserImportInspectSerializer}, responses=UserImportInspectResultSerializer)
+    @action(detail=False, methods=["post"], url_path="import/inspect", parser_classes=[parsers.MultiPartParser])
+    def import_inspect(self, request):
+        """سرستون‌های فایل واردات حساب، نگاشت پیشنهادی و شمار ردیف‌ها."""
+        s = UserImportInspectSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response(user_import.inspect(s.validated_data["file"]))
+
+    @extend_schema(request={"multipart/form-data": UserImportRunSerializer}, responses=UserImportResultSerializer)
+    @action(detail=False, methods=["post"], url_path="import", parser_classes=[parsers.MultiPartParser])
+    def import_file(self, request):
+        """پیش‌نمایش (commit=false) یا ثبت حساب‌های درستِ در سقف لایسنس (commit=true) با نگاشت تأییدشده."""
+        s = UserImportRunSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        return Response(user_import.run(s.validated_data["file"], s.validated_data["mapping"], request, s.validated_data["commit"]))
+
+    @extend_schema(responses={(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"): OpenApiTypes.BINARY})
+    @action(detail=False, url_path="import/template")
+    def import_template(self, request):
+        """فایل نمونه‌ی خالی واردات حساب با سرستون‌ها و برگه‌ی راهنما."""
+        response = HttpResponse(user_import.template(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        response["Content-Disposition"] = content_disposition_header(True, "نمونه‌ی ورود حساب‌ها.xlsx")
+        return response
 
     def perform_create(self, serializer):
         if serializer.validated_data.get("is_active", True):

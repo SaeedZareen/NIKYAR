@@ -1,6 +1,6 @@
 from django.apps import AppConfig
 
-from core.kernel.registry import LookupItemSpec, LookupSpec, NotificationKind
+from core.kernel.registry import LookupItemSpec, LookupSpec, NotificationKind, ReadyRole
 
 
 class AccountsConfig(AppConfig):
@@ -12,6 +12,34 @@ class AccountsConfig(AppConfig):
         "accounts.users.manage": "تعریف و ویرایش کاربران",
         "accounts.roles.manage": "تعریف نقش‌ها و مجوزها",
     }
+    # نقش‌های آماده‌ی روز اول: کمترین مجوز لازم هر جایگاه؛ مجوز حساس (لایسنس) در هیچ‌کدام نیست.
+    nikyar_ready_roles = [
+        ReadyRole(name="کارمند", description="کاربر عادی سازمان: کارتابل، درخواست‌ها و فرم‌ها؛ بدون مجوز مدیریتی."),
+        ReadyRole(
+            name="مدیر واحد",
+            description="مشاهده‌ی کاربران و ساختار سازمانی؛ تأیید درخواست‌های واحد از کارتابل خودش.",
+            permissions=("accounts.users.view", "org.view"),
+        ),
+        ReadyRole(
+            name="مدیر سامانه",
+            description="راهبر سامانه: کاربران، نقش‌ها، تنظیمات، ساختار سازمانی، پشتیبان و سوابق؛ بدون مدیریت لایسنس.",
+            permissions=(
+                "accounts.users.view",
+                "accounts.users.manage",
+                "accounts.roles.manage",
+                "audit.view",
+                "backup.manage",
+                "delegation.manage",
+                "jobs.manage",
+                "lookups.manage",
+                "monitoring.view",
+                "org.view",
+                "org.manage",
+                "settings.manage",
+                "workcalendar.manage",
+            ),
+        ),
+    ]
     nikyar_lookups = [
         LookupSpec(
             code="gender",

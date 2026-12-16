@@ -327,6 +327,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/users/import/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description پیش‌نمایش (commit=false) یا ثبت حساب‌های درستِ در سقف لایسنس (commit=true) با نگاشت تأییدشده. */
+        post: operations["auth_users_import_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/users/import/inspect/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description سرستون‌های فایل واردات حساب، نگاشت پیشنهادی و شمار ردیف‌ها. */
+        post: operations["auth_users_import_inspect_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/users/import/template/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description فایل نمونه‌ی خالی واردات حساب با سرستون‌ها و برگه‌ی راهنما. */
+        get: operations["auth_users_import_template_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backups/": {
         parameters: {
             query?: never;
@@ -588,7 +639,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * @description دریافت فایل. فایل عمومی (لوگو) بدون ورود؛ بقیه فقط برای کاربر واردشده.
+         * @description دریافت فایل. فقط لوگوی جاری سازمان بدون ورود؛ بقیه برای بارگذارنده و شرکت‌کنندگان رکورد صاحب فایل.
          *     نوع محتوا از نوع تشخیص‌داده‌شده تعیین می‌شود و فقط تصویر و PDF درون مرورگر باز می‌شوند.
          */
         get: operations["files_download_retrieve"];
@@ -607,7 +658,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description مشخصات چند فایل با شناسه (?ids=…)؛ برای نمایش پیوست‌های ذخیره‌شده‌ی یک رکورد. مثل دریافت، برای هر کاربر واردشده. */
+        /** @description مشخصات چند فایل با شناسه (?ids=…)؛ فقط فایل‌هایی که کاربر به رکورد صاحبشان دسترسی دارد. */
         get: operations["files_info_list"];
         put?: never;
         post?: never;
@@ -2626,7 +2677,7 @@ export interface paths {
         };
         /**
          * @description «مدیریت درخواست‌ها»: همه‌ی درخواست‌های ثبت‌شده (مجوز workflow.manage) یا درخواست‌های فرایندهایی که کاربر مدیرشان است.
-         *     فیلتر process، status و problem (unassigned: کار بی‌گیرنده، overdue: دیرکرده)؛ جست‌وجوی شماره، فرایند و درخواست‌دهنده.
+         *     فیلتر process، status و problem (unassigned: کار بی‌گیرنده، overdue: دیرکرده، stuck: گیرکرده)؛ جست‌وجوی شماره، فرایند و درخواست‌دهنده.
          */
         get: operations["workflow_manage_list"];
         put?: never;
@@ -3659,8 +3710,7 @@ export interface components {
             kind: string;
             /** موضوع */
             subject: string;
-            /** متن */
-            text: string;
+            readonly text: string;
             /** وضعیت */
             status: components["schemas"]["DeliveryStatusEnum"];
             readonly status_label: string;
@@ -3757,9 +3807,19 @@ export interface components {
             server_url: string;
             /**
              * رمزگذاری با StartTLS
-             * @default false
+             * @default true
              */
             start_tls: boolean;
+            /**
+             * اعتبارسنجی گواهی سرور
+             * @default true
+             */
+            tls_verify: boolean;
+            /**
+             * مسیر فایل CA سازمانی
+             * @default
+             */
+            ca_file: string;
             /**
              * حساب جست‌وجو
              * @default
@@ -3806,9 +3866,19 @@ export interface components {
             server_url: string;
             /**
              * رمزگذاری با StartTLS
-             * @default false
+             * @default true
              */
             start_tls: boolean;
+            /**
+             * اعتبارسنجی گواهی سرور
+             * @default true
+             */
+            tls_verify: boolean;
+            /**
+             * مسیر فایل CA سازمانی
+             * @default
+             */
+            ca_file: string;
             /**
              * حساب جست‌وجو
              * @default
@@ -4301,6 +4371,7 @@ export interface components {
             national_code: string;
             name: string;
             action: components["schemas"]["EmployeeImportRowActionEnum"];
+            link_note: string;
             errors: {
                 [key: string]: string;
             };
@@ -5743,7 +5814,7 @@ export interface components {
             /** @description منفی یعنی منقضی */
             days_left: number;
             expired: boolean;
-            /** @description کمتر از ۳۰ روز مانده یا منقضی */
+            /** @description ۷ روز یا کمتر مانده یا منقضی (بنر روی صفحه‌ها) */
             warn: boolean;
             max_users: number;
             active_users: number;
@@ -5897,6 +5968,8 @@ export interface components {
             readonly unassigned: boolean;
             /** @description کار منتظری که مهلتش گذشته */
             readonly overdue: boolean;
+            /** @description گیرکرده: در جریان، بی کار منتظر و بی انتظار زمان‌دار */
+            readonly stuck: boolean;
         };
         /**
          * @description * `single` - مجرد
@@ -7607,7 +7680,12 @@ export interface components {
              */
             session_hours: number;
             /**
-             * سقف تلاش ورود در دقیقه
+             * سقف ورود ناموفق در دقیقه
+             * @default 60
+             */
+            login_fail_rate: number;
+            /**
+             * سقف تلاش کد ورود/بازیابی در دقیقه
              * @default 10
              */
             login_rate: number;
@@ -7677,7 +7755,12 @@ export interface components {
              */
             session_hours: number;
             /**
-             * سقف تلاش ورود در دقیقه
+             * سقف ورود ناموفق در دقیقه
+             * @default 60
+             */
+            login_fail_rate: number;
+            /**
+             * سقف تلاش کد ورود/بازیابی در دقیقه
              * @default 10
              */
             login_rate: number;
@@ -7869,6 +7952,8 @@ export interface components {
             candidate: string;
             /** @description برچسب تصمیم؛ خالی یعنی هنوز نظر نداده */
             decision: string;
+            /** @description یادداشت نظر گیرنده */
+            comment: string;
             /** @description جانشینی که به نیابت نظر داده (خالی اگر خود گیرنده) */
             actor: string;
             /** Format: date-time */
@@ -7893,6 +7978,8 @@ export interface components {
             id: number;
             title: string;
             candidates: string[];
+            /** @description کار منتظر خود کاربر است (مثلاً «اصلاح درخواست» پس از بازگشت) */
+            mine: boolean;
             /** Format: date-time */
             due_at: string | null;
             overdue: boolean;
@@ -7989,6 +8076,68 @@ export interface components {
              *     * `ldap` - Active Directory
              */
             readonly auth_source: components["schemas"]["AuthSourceEnum"];
+        };
+        UserImportColumn: {
+            key: string;
+            label: string;
+        };
+        UserImportCounts: {
+            create: number;
+            error: number;
+            over_capacity: number;
+        };
+        UserImportInspectRequest: {
+            /**
+             * فایل
+             * Format: binary
+             */
+            file: string;
+        };
+        UserImportInspectResult: {
+            headers: string[];
+            suggested: {
+                [key: string]: string;
+            };
+            columns: components["schemas"]["UserImportColumn"][];
+            row_count: number;
+        };
+        UserImportLicense: {
+            max_users: number;
+            active_users: number;
+            capacity_left: number;
+        };
+        UserImportResult: {
+            rows: components["schemas"]["UserImportRow"][];
+            counts: components["schemas"]["UserImportCounts"];
+            license: components["schemas"]["UserImportLicense"];
+            committed: boolean;
+        };
+        UserImportRow: {
+            row: number;
+            username: string;
+            name: string;
+            action: components["schemas"]["UserImportRowActionEnum"];
+            link_note: string;
+            errors: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * @description * `create` - create
+         *     * `error` - error
+         * @enum {string}
+         */
+        UserImportRowActionEnum: "create" | "error";
+        UserImportRunRequest: {
+            /**
+             * فایل
+             * Format: binary
+             */
+            file: string;
+            /** @description سرستون فایل ← کلید فیلد حساب */
+            mapping: unknown;
+            /** @default false */
+            commit: boolean;
         };
         UserLookup: {
             id: number;
@@ -8893,6 +9042,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    auth_users_import_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UserImportRunRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportResult"];
+                };
+            };
+        };
+    };
+    auth_users_import_inspect_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UserImportInspectRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportInspectResult"];
+                };
+            };
+        };
+    };
+    auth_users_import_template_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
             };
         };
     };
@@ -13392,7 +13606,7 @@ export interface operations {
     workflow_manage_list: {
         parameters: {
             query?: {
-                problem?: "overdue" | "unassigned";
+                problem?: "overdue" | "stuck" | "unassigned";
                 /** @description چند مقدار با ویرگول جدا می‌شود. */
                 process?: string;
                 /** @description یک عبارت جستجو. */

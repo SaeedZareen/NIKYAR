@@ -113,6 +113,9 @@ class Request(models.Model):
     finished_at = models.DateTimeField("زمان پایان", null=True, blank=True)
     # نزدیک‌ترین پایان انتظار مرحله‌های زمان‌بندی (کار دوره‌ای workflow.deadlines آن را جلو می‌برد)
     wake_at = models.DateTimeField("پایان انتظار", null=True, blank=True, db_index=True)
+    # گیرکرده: در جریان، بی کار باز و بی انتظار زمان‌دار (آشکارساز workflow.deadlines؛ بسته‌ی اصلاحی ۴-ه).
+    # زمان گیرکردن هم نشان وضعیت است هم جلوی اعلان تکراری را می‌گیرد؛ با نجات درخواست پاک می‌شود.
+    stuck_at = models.DateTimeField("گیرکرده از", null=True, blank=True, db_index=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -217,6 +220,7 @@ class Event(models.Model):
         REJECTED = "rejected", "رد"
         CANCELLED = "cancelled", "لغو"
         ESCALATED = "escalated", "پایان مهلت"
+        STUCK = "stuck", "گیرکرده"
         WAITING = "waiting", "انتظار"
         REASSIGNED = "reassigned", "ارجاع دوباره"
         MOVED = "moved", "ارسال به مرحله"

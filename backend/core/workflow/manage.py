@@ -55,12 +55,15 @@ def managed_requests(user) -> QuerySet:
 
 
 def problem_filter(name: str) -> Q:
-    """کار بی‌گیرنده (سپرده به مدیران فرایند) یا دیرکرده، در درخواست‌های در جریان."""
+    """کار بی‌گیرنده (سپرده به مدیران فرایند)، دیرکرده یا درخواست گیرکرده، در درخواست‌های در جریان."""
     open_tasks = Q(status=Request.Status.RUNNING, tasks__status=Task.Status.OPEN)
     if name == "unassigned":
         return open_tasks & Q(tasks__fallback=True)
     if name == "overdue":
         return open_tasks & Q(tasks__due_at__lte=timezone.now())
+    if name == "stuck":
+        # در جریان، بی کار باز منتظر و بی انتظار زمان‌دار (همان تعریف آشکارساز deadlines.detect_stuck)
+        return Q(status=Request.Status.RUNNING, wake_at__isnull=True) & ~Q(tasks__status=Task.Status.OPEN)
     raise BusinessError("فیلتر نامعتبر است.")
 
 

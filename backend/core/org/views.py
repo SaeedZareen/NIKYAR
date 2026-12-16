@@ -5,7 +5,8 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema
 from rest_framework import filters, generics, permissions, serializers
 from rest_framework.response import Response
 
-from core.audit.service import AuditedModelViewSet
+from core.audit.models import AuditLog
+from core.audit.service import AuditedModelViewSet, record
 from core.kernel.api import BusinessError, HasPerm, MultiValueFilter
 from core.kernel.collation import PersianOrderingFilter
 from core.kernel.fields import JalaliDateField
@@ -133,6 +134,36 @@ class AssignmentViewSet(AuditedModelViewSet):
     filter_fields = {"user": "user_id", "position": "position_id"}
     pagination_class = None
     queryset = Assignment.objects.select_related("user", "position__unit")
+
+    def _guard_self(self, target_user_id):
+        """انتصاب خود و تغییر سمت خود با org.manage ممنوع است (مدیرکل مستثناست)؛ تلاش در سوابق می‌ماند."""
+        try:
+            target_user_id = int(target_user_id)
+        except (TypeError, ValueError):
+            target_user_id = None
+        if self.request.user.is_superuser or target_user_id != self.request.user.pk:
+            return
+        record(
+            self.request,
+            AuditLog.Action.UPDATE,
+            label=f"تلاش ناموفق برای تغییر سمت خود: {self.request.user}",
+            changes={"assignment": {"label": "انتصاب", "old": "", "new": "تلاش برای انتصاب یا تغییر سمت خود رد شد"}},
+        )
+        raise BusinessError("نمی‌توانید خودتان را منصوب کنید یا سمت خودتان را تغییر دهید؛ این کار با مدیر کل یا راهبر دیگری است.")
+
+    def create(self, request, *args, **kwargs):
+        self._guard_self(request.data.get("user") if isinstance(request.data, dict) else None)
+        return super().create(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        self._guard_self(self.get_object().user_id)
+        if isinstance(request.data, dict):
+            self._guard_self(request.data.get("user"))
+        return super().partial_update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        self._guard_self(self.get_object().user_id)
+        return super().destroy(request, *args, **kwargs)
 
 
 class BrandingSerializer(serializers.Serializer):

@@ -8,7 +8,9 @@ class DirectorySettings(serializers.Serializer):
 
     enabled = serializers.BooleanField(label="ورود با Active Directory", default=False)
     server_url = serializers.CharField(label="نشانی سرور", max_length=300, default="", allow_blank=True)
-    start_tls = serializers.BooleanField(label="رمزگذاری با StartTLS", default=False)
+    start_tls = serializers.BooleanField(label="رمزگذاری با StartTLS", default=True)
+    tls_verify = serializers.BooleanField(label="اعتبارسنجی گواهی سرور", default=True)
+    ca_file = serializers.CharField(label="مسیر فایل CA سازمانی", max_length=500, default="", allow_blank=True)
     bind_user = serializers.CharField(label="حساب جست‌وجو", max_length=300, default="", allow_blank=True)
     bind_password = SecretField(label="گذرواژه‌ی حساب جست‌وجو")
     base_dn = serializers.CharField(label="ریشه‌ی جست‌وجو", max_length=300, default="", allow_blank=True)

@@ -154,6 +154,12 @@ function Preview({ result, valid, onCommit, busy }: { result: Result; valid: num
         meta: { label: "نتیجه", filterOptions: Object.entries(ACTIONS).map(([value, a]) => ({ value, label: a.label })), exportValue: (r) => ACTIONS[r.action].label },
         cell: (c) => <StatusBadge tone={ACTIONS[c.row.original.action].tone}>{ACTIONS[c.row.original.action].label}</StatusBadge>,
       }),
+      col.accessor("link_note", {
+        header: "اتصال به حساب",
+        enableSorting: false,
+        meta: { label: "اتصال به حساب", wrap: true },
+        cell: (c) => <span className="text-muted-foreground">{c.getValue() || "—"}</span>,
+      }),
       col.accessor(
         (r) =>
           Object.entries(r.errors ?? {})

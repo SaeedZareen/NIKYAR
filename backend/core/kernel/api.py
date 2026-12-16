@@ -5,14 +5,29 @@
 کدهای مهم برای رابط کاربری: not_authenticated (نشست تمام شده)، csrf_failed، permission_denied، invalid، business_error.
 """
 
+import logging
+
 from django.apps import apps as django_apps
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import RequestDataTooBig, SuspiciousOperation
 from django.http import Http404
 from rest_framework import exceptions, filters, pagination, permissions
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 from .registry import all_permissions
+
+logger = logging.getLogger(__name__)
+
+# پیام فارسی خطاهای استاندارد DRF که متن پیش‌فرضشان انگلیسی است
+_STANDARD_MESSAGES = {
+    exceptions.NotFound: "مورد درخواست‌شده پیدا نشد.",
+    exceptions.MethodNotAllowed: "این روش برای این نشانی مجاز نیست.",
+    exceptions.NotAcceptable: "قالب پاسخ خواسته‌شده پذیرفته نیست.",
+    exceptions.UnsupportedMediaType: "قالب داده‌ی ارسالی پذیرفته نیست.",
+    exceptions.AuthenticationFailed: "ورود نامعتبر است؛ دوباره وارد سامانه شوید.",
+    exceptions.ParseError: "داده‌ی ارسالی خوانا نیست (JSON درست نیست)؛ صفحه را دوباره بارگذاری و دوباره تلاش کنید.",
+}
 
 
 class BusinessError(exceptions.APIException):
@@ -34,14 +49,31 @@ def _first_message(value) -> str:
     return str(value)
 
 
+def error_body(detail: str, code: str) -> dict:
+    """بدنه‌ی هم‌شکل هر خطای API: پیام فارسی، پیام فیلدها و کد ماشینی."""
+    return {"detail": detail, "fields": {}, "code": code}
+
+
 def exception_handler_fa(exc, context):
+    """
+    مرز خطای API (بسته‌ی اصلاحی ۶-ج): هر خطایی زیر /api/ پاسخ JSON فارسی هم‌شکل می‌گیرد؛
+    مسیر ناموجود ۴۰۴، بدنه‌ی بزرگ ۴۱۳، ورودی بیش از حد تو در تو ۴۰۰ و استثنای پیش‌بینی‌نشده
+    ۵۰۰ بی جزئیات فنی (جزئیات فقط در لاگ سرور می‌ماند).
+    """
+    if isinstance(exc, RequestDataTooBig):
+        return Response(error_body("داده‌ی ارسالی بیش از حد بزرگ است؛ آن را کوچک‌تر کنید و دوباره بفرستید.", "request_too_large"), status=413)
+    if isinstance(exc, RecursionError):
+        return Response(error_body("داده‌ی ارسالی بیش از حد تو در تو است؛ آن را ساده‌تر کنید.", "too_deep"), status=400)
+    if isinstance(exc, SuspiciousOperation):
+        return Response(error_body("درخواست پذیرفته نشد.", "bad_request"), status=400)
     if isinstance(exc, Http404):
         exc = exceptions.NotFound("مورد درخواست‌شده پیدا نشد.")
     elif isinstance(exc, DjangoPermissionDenied):
         exc = exceptions.PermissionDenied()
     response = exception_handler(exc, context)
     if response is None:
-        return None
+        logger.exception("خطای پیش‌بینی‌نشده در API", exc_info=exc)
+        return Response(error_body("خطایی در سامانه رخ داد؛ کمی بعد دوباره تلاش کنید و اگر ماند به راهبر سامانه بگویید.", "server_error"), status=500)
 
     if isinstance(exc, BusinessError):
         response.data = {"detail": str(exc.detail), "fields": exc.fields}
@@ -60,7 +92,11 @@ def exception_handler_fa(exc, context):
     elif isinstance(exc, exceptions.Throttled):
         response.data = {"detail": "تعداد تلاش‌ها زیاد بود؛ کمی بعد دوباره امتحان کنید.", "fields": {}}
     else:
-        response.data = {"detail": _first_message(response.data.get("detail", response.data)), "fields": {}}
+        message = next((text for kind, text in _STANDARD_MESSAGES.items() if isinstance(exc, kind)), None)
+        original = _first_message(response.data.get("detail", response.data))
+        # پیام فارسی خود کد (مثل LicenseBlocked یا NotFound با متن خاص) می‌ماند؛ فقط متن انگلیسی پیش‌فرض DRF فارسی می‌شود
+        detail = message if message and not any("\u0600" <= ch <= "\u06ff" for ch in original) else original
+        response.data = {"detail": detail, "fields": {}}
     response.data["code"] = "invalid" if isinstance(exc, exceptions.ValidationError) else exc.default_code
     return response
 

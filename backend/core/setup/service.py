@@ -17,6 +17,7 @@ from django.db import transaction
 
 from core.accounts import security
 from core.accounts.models import User
+from core.accounts.ready_roles import ensure_ready_roles
 from core.files import service as files
 from core.kernel.api import BusinessError
 from core.licensing import service as licensing
@@ -91,6 +92,8 @@ def finish_org(request, data: dict) -> User:
         except (UnicodeDecodeError, LicenseError) as e:
             message = str(e) if isinstance(e, LicenseError) else "این فایل، لایسنس نیک‌یار نیست یا خراب است."
             raise BusinessError(message, {"license": message}) from None
+    # نقش‌های آماده‌ی روز اول و نگاشت پیش‌فرض جایگاه‌های فرایند آماده؛ مدیر IT از صفر نقش نمی‌سازد.
+    ensure_ready_roles(request)
     security.start_session(request, admin)
     transaction.on_commit(_finished)
     return admin

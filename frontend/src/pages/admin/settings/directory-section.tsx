@@ -24,6 +24,8 @@ const schema = z.object({
   enabled: z.boolean(),
   server_url: z.string().trim(),
   start_tls: z.boolean(),
+  tls_verify: z.boolean(),
+  ca_file: z.string().trim(),
   bind_user: z.string().trim(),
   bind_password: z.string(),
   base_dn: z.string().trim(),
@@ -35,6 +37,8 @@ const LABELS = {
   enabled: "ورود با Active Directory",
   server_url: "نشانی سرور",
   start_tls: "رمزگذاری با StartTLS",
+  tls_verify: "اعتبارسنجی گواهی سرور",
+  ca_file: "مسیر فایل CA سازمانی",
   bind_user: "حساب جست‌وجو",
   bind_password: "گذرواژه‌ی حساب جست‌وجو",
   base_dn: "ریشه‌ی جست‌وجو",
@@ -85,6 +89,10 @@ function DirectoryForm({ section, data }: { section: SectionInfo; data: Director
     }
   })
   const enabled = form.watch("enabled")
+  const serverUrl = form.watch("server_url")
+  const startTls = form.watch("start_tls")
+  const tlsVerify = form.watch("tls_verify")
+  const plaintext = enabled && serverUrl.trim().toLowerCase().startsWith("ldap://") && !startTls
   const ltr = { dir: "ltr" as const, autoComplete: "off", spellCheck: false }
 
   return (
@@ -111,6 +119,30 @@ function DirectoryForm({ section, data }: { section: SectionInfo; data: Director
         description="برای ldap:// روی درگاه ۳۸۹، اگر سرور StartTLS دارد؛ با ldaps:// لازم نیست."
         render={({ field, id }) => <Toggle id={id} value={field.value} onChange={field.onChange} on="روشن" off="خاموش" />}
       />
+      {plaintext && (
+        <Alert variant="destructive" role="alert" className="col-span-full">
+          <AlertTitle>اتصال بدون رمزگذاری است: گذرواژه‌ی کاربران روی شبکه‌ی داخلی بدون رمز فرستاده می‌شود. StartTLS را روشن کنید یا از ldaps:// استفاده کنید.</AlertTitle>
+        </Alert>
+      )}
+      <FormField
+        control={form.control}
+        name="tls_verify"
+        label={LABELS.tls_verify}
+        description="گواهی TLS سرور بررسی شود. خاموش‌کردنش راه حمله‌ی مرد میانی را باز می‌کند؛ برای گواهی CA داخلی، مسیر فایل CA را بدهید."
+        render={({ field, id }) => <Toggle id={id} value={field.value} onChange={field.onChange} on="روشن" off="خاموش" />}
+      />
+      <FormField
+        control={form.control}
+        name="ca_file"
+        label={LABELS.ca_file}
+        description="مسیر فایل PEM مرجع صدور گواهی سازمان روی سرور نیک‌یار؛ خالی یعنی CAهای سیستم‌عامل."
+        render={({ field, id, aria }) => <Input id={id} {...ltr} placeholder="/etc/nikyar/ca.pem" {...field} {...aria} />}
+      />
+      {!tlsVerify && enabled && (
+        <Alert variant="destructive" role="alert" className="col-span-full">
+          <AlertTitle>اعتبارسنجی گواهی خاموش است؛ هویت سرور دایرکتوری بررسی نمی‌شود.</AlertTitle>
+        </Alert>
+      )}
       <FormField
         control={form.control}
         name="bind_user"

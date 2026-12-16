@@ -11,7 +11,8 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils.module_loading import import_string
 
-from core.accounts.models import Role, User
+from core.accounts.models import User
+from core.accounts.ready_roles import ensure_ready_roles
 from core.lookups.models import LookupItem, LookupList
 from core.org.models import Assignment, OrgUnit, Position
 from core.settings.models import SettingsValue
@@ -31,41 +32,14 @@ UNITS = [
 
 # (نام کاربری، نام، نام خانوادگی، جنسیت، موبایل، کد واحد، عنوان سمت، مدیر واحد؟، نقش‌ها)
 USERS = [
-    ("ceo", "رضا", "احمدی", "male", "09121000001", "ceo", "مدیرعامل", True, ["مدیران"]),
-    ("fin_manager", "محمد", "حسینی", "male", "09121000002", "finance", "مدیر مالی", True, ["مدیران"]),
+    ("ceo", "رضا", "احمدی", "male", "09121000001", "ceo", "مدیرعامل", True, ["مدیر واحد"]),
+    ("fin_manager", "محمد", "حسینی", "male", "09121000002", "finance", "مدیر مالی", True, ["مدیر واحد"]),
     ("accountant", "زهرا", "موسوی", "female", "09121000003", "finance", "حسابدار", False, []),
-    ("hr_manager", "مریم", "کریمی", "female", "09121000004", "hr", "مدیر منابع انسانی", True, ["مدیران", "کارشناس منابع انسانی"]),
+    ("hr_manager", "مریم", "کریمی", "female", "09121000004", "hr", "مدیر منابع انسانی", True, ["مدیر واحد", "مدیر منابع انسانی", "کارشناس منابع انسانی"]),
     ("hr_expert", "سارا", "محمدی", "female", "09121000005", "hr", "کارشناس امور پرسنلی", False, ["کارشناس منابع انسانی"]),
-    ("it_manager", "علی", "رضایی", "male", "09121000006", "it", "مدیر فناوری اطلاعات", True, ["مدیران", "راهبر سامانه"]),
+    ("it_manager", "علی", "رضایی", "male", "09121000006", "it", "مدیر فناوری اطلاعات", True, ["مدیر واحد", "مدیر سامانه"]),
     ("developer", "حسین", "نوری", "male", "09121000007", "it", "برنامه‌نویس", False, []),
 ]
-
-ROLES = {
-    "مدیران": ("مشاهده‌ی کاربران و ساختار سازمانی", ["accounts.users.view", "org.view"]),
-    "کارشناس منابع انسانی": (
-        "نگهداری ساختار سازمانی، انتصاب‌ها، جانشینی‌ها و پرونده‌های پرسنلی",
-        ["accounts.users.view", "org.view", "org.manage", "lookups.manage", "delegation.manage", "hr.view", "hr.manage"],
-    ),
-    "راهبر سامانه": (
-        "مدیریت کاربران، نقش‌ها، تنظیمات و سوابق",
-        [
-            "accounts.users.view",
-            "accounts.users.manage",
-            "accounts.roles.manage",
-            "audit.view",
-            "lookups.manage",
-            "org.view",
-            "org.manage",
-            "settings.manage",
-            "workcalendar.manage",
-            "backup.manage",
-            "jobs.manage",
-            "monitoring.view",
-            "delegation.manage",
-            "license.manage",
-        ],
-    ),
-}
 
 LOOKUPS = {
     ("bank", "بانک"): ["ملی", "ملت", "تجارت", "صادرات", "سپه", "پاسارگاد", "سامان", "پارسیان"],
@@ -83,7 +57,7 @@ class Command(BaseCommand):
             return
 
         SettingsValue.objects.create(section="org-profile", values=ORG_PROFILE)
-        roles = {name: Role.objects.create(name=name, description=desc, permissions=perms) for name, (desc, perms) in ROLES.items()}
+        roles = ensure_ready_roles()
 
         units: dict[str, OrgUnit] = {}
         for order, (code, name, parent) in enumerate(UNITS):

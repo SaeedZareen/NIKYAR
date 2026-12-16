@@ -107,7 +107,7 @@ class LeaveTypeList(serializers.ListSerializer):
     def display(self, value) -> str:
         return "، ".join(t["title"] + ("" if t["enabled"] else " (خاموش)") for t in value)
 
-    def on_change(self, before, after) -> None:
+    def on_change(self, before, after, user=None) -> None:
         # فیلد «نوع مرخصی» فرم‌ها از فهرست پایه‌ی هم‌سان با همین جدول می‌خواند
         from .leave import sync_lookup
 

@@ -42,7 +42,7 @@ def test_track_page(started, org, client_for, django_capture_on_commit_callbacks
             "signature": "",
         }
     ]
-    assert page["data"]["subject"] == "خرید میز" and page["can_cancel"] is False  # پس از نخستین تصمیم لغو نمی‌شود
+    assert page["data"]["subject"] == "خرید میز" and page["can_cancel"] is True  # لغو تا پیش از تصمیم نهایی (بسته‌ی ۸-ب)
     # شرکت‌کننده (گیرنده‌ی مرحله) هم می‌بیند؛ بیرونی نه
     assert client_for(org["fin_mgr"]).get(f"{REQUESTS}{started.pk}/track/").status_code == 200
     assert client_for(org["janitor"]).get(f"{REQUESTS}{started.pk}/track/").status_code == 404

@@ -10,18 +10,19 @@ import { api, unwrap, type Schemas } from "@/lib/api/client"
 import { formatDateTime, toFaDigits } from "@/lib/format"
 
 type Row = Schemas["ManagedRequest"]
-type View = "running" | "unassigned" | "overdue" | "all"
+type View = "running" | "unassigned" | "overdue" | "stuck" | "all"
 const col = columnHelper<Row>()
 const EMPTY: Row[] = []
 
-const VIEWS: { value: View; label: string; empty: string; query: { status?: string; problem?: "unassigned" | "overdue" } }[] = [
+const VIEWS: { value: View; label: string; empty: string; query: { status?: string; problem?: "unassigned" | "overdue" | "stuck" } }[] = [
   { value: "running", label: "در جریان", empty: "درخواستی در جریان نیست", query: { status: "running" } },
   { value: "unassigned", label: "بی‌گیرنده", empty: "کار بی‌گیرنده‌ای نیست", query: { problem: "unassigned" } },
   { value: "overdue", label: "دیرکرده", empty: "کار دیرکرده‌ای نیست", query: { problem: "overdue" } },
+  { value: "stuck", label: "گیرکرده", empty: "درخواست گیرکرده‌ای نیست", query: { problem: "stuck" } },
   { value: "all", label: "همه", empty: "درخواستی ثبت نشده است", query: {} },
 ]
 
-/** مدیریت درخواست‌ها: درخواست‌های فرایندهایی که کاربر مدیرشان است (یا همه با مجوز)، با زبانه‌های بی‌گیرنده و دیرکرده. */
+/** مدیریت درخواست‌ها: درخواست‌های فرایندهایی که کاربر مدیرشان است (یا همه با مجوز)، با زبانه‌های بی‌گیرنده، دیرکرده و گیرکرده. */
 export default function ManageRequestsPage() {
   const [params, setParams] = useSearchParams()
   const view = (VIEWS.some((v) => v.value === params.get("view")) ? params.get("view") : "running") as View
@@ -64,6 +65,7 @@ function ManagedTable({ view }: { view: (typeof VIEWS)[number] }) {
             <StatusBadge tone={REQUEST_TONES[c.row.original.status] ?? "neutral"}>{c.getValue()}</StatusBadge>
             {c.row.original.unassigned && <StatusBadge tone="warning">بی‌گیرنده</StatusBadge>}
             {c.row.original.overdue && <StatusBadge tone="destructive">دیرکرد</StatusBadge>}
+            {c.row.original.stuck && <StatusBadge tone="destructive">گیرکرده</StatusBadge>}
           </span>
         ),
       }),

@@ -62,6 +62,12 @@ class WorkflowConfig(AppConfig):
             placeholders=TASK_PLACEHOLDERS,
         ),
         NotificationKind(
+            code="workflow.stuck",
+            title="درخواست گیرکرده (به مدیران فرایند)",
+            template="درخواست «{process}» شماره‌ی {number} گیر کرده است: در جریان است ولی نه کار منتظری دارد نه انتظار زمان‌دار؛ از «مدیریت درخواست‌ها» بررسی و نجاتش دهید.",
+            placeholders={"process": TASK_PLACEHOLDERS["process"], "number": TASK_PLACEHOLDERS["number"]},
+        ),
+        NotificationKind(
             code="workflow.reminder",
             title="یادآوری مهلت کار",
             template="مهلت کار «{step}» از درخواست «{process}» شماره‌ی {number} تا {due} است.",

@@ -16,6 +16,11 @@ class DeliverySerializer(serializers.ModelSerializer):
     channel_label = serializers.CharField(source="get_channel_display", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     user_name = serializers.SerializerMethodField()
+    text = serializers.SerializerMethodField()
+
+    def get_text(self, obj) -> str:
+        # ردیف‌های قدیمی نوع direct هم پوشیده دیده می‌شوند.
+        return service.mask_text(obj.text) if service.is_direct(obj.kind) else obj.text
 
     class Meta:
         model = Delivery
@@ -68,7 +73,8 @@ class DeliveryViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [HasPerm]
     perms = {"*": "settings.manage"}
     filter_backends = [filters.SearchFilter, filters.OrderingFilter, MultiValueFilter]
-    search_fields = ["to", "text", "user__first_name", "user__last_name"]
+    # متن در جست‌وجو نیست؛ کد پیامکی ردیف‌های قدیمی از راه جست‌وجو هم لو نمی‌رود.
+    search_fields = ["to", "user__first_name", "user__last_name"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at", "-id"]
     filter_fields = {"status": "status", "channel": "channel"}

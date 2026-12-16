@@ -42,6 +42,7 @@ call npm ci --no-audit --no-fund || (popd & goto :fail)
 echo [3/4] Building the user interface...
 call npm run build || (popd & goto :fail)
 popd
+.venv\Scripts\python backend\compress_frontend.py >nul || goto :fail
 
 echo [4/4] Preparing the database...
 pushd backend

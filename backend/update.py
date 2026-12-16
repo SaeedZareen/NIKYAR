@@ -56,6 +56,7 @@ class Update:
             ("Python packages", [self.python, "-m", "pip", "install", "--prefer-binary", "-q", "-r", "requirements.txt"], self.backend),
             ("Frontend packages", [npm, "ci", "--no-audit", "--no-fund"], self.frontend),
             ("User interface", [npm, "run", "build"], self.frontend),
+            ("Compress interface", [self.python, "compress_frontend.py"], self.backend),
             ("Database", *self.manage("migrate", "--no-input", "-v", "0")),
             ("Static files", *self.manage("collectstatic", "--noinput", "-v", "0")),
         ]

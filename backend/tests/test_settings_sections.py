@@ -22,6 +22,7 @@ class TestSystem:
     def test_defaults_and_range_messages(self, api):
         assert api.get(SYSTEM).json() == {
             "session_hours": 10,
+            "login_fail_rate": 60,
             "login_rate": 10,
             "submit_rate": 10,
             "quick_link_days": 3,
@@ -53,7 +54,7 @@ class TestSystem:
         from django.core.cache import cache
 
         cache.clear()
-        api.put(SYSTEM, {"login_rate": 3}, format="json")
+        api.put(SYSTEM, {"login_fail_rate": 3}, format="json")
         c = APIClient(enforce_csrf_checks=False)
         codes = [c.post("/api/auth/session/", {"username": "nobody", "password": "x"}, format="json").status_code for _ in range(4)]
         assert codes[-1] == 429 and 429 not in codes[:3]

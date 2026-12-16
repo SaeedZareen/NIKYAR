@@ -40,6 +40,7 @@ def ad(monkeypatch):
     values = {
         "enabled": True,
         "server_url": "ldap://dc1.example.local",
+        "start_tls": False,  # تنظیمات ذخیره‌شده‌ی نصب موجود؛ پیش‌فرض نصب تازه رمزگذاری است
         "bind_user": f"CN=svc,{BASE}",
         "bind_password": encrypt("svc-pass"),
         "base_dn": BASE,

@@ -51,7 +51,7 @@ def clean(code: str, data, previous: dict, user) -> dict:
     cleaned = engine.validate_data(definition, data, Ctx(user=user, previous_files=frozenset(before), previous=previous or {}))
     after = engine.file_ids(definition, cleaned)
     for file_id in after - before:
-        files.claim(file_id)
+        files.claim(file_id, user=user)
     for file_id in before - after:
         transaction.on_commit(lambda file_id=file_id: files.release(file_id))
     return cleaned

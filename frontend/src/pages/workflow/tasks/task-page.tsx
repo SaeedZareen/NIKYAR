@@ -299,6 +299,7 @@ function Votes({ votes }: { votes: Task["detail"]["votes"] }) {
           <li key={v.candidate} className="flex flex-wrap items-baseline gap-x-2 text-xs">
             <span className="font-medium">{v.candidate}</span>
             {v.decision ? <StatusBadge tone="success">{v.decision}</StatusBadge> : <StatusBadge tone="neutral">منتظر نظر</StatusBadge>}
+            {v.comment && <span className="text-muted-foreground">«{v.comment}»</span>}
             {v.actor && <span className="text-2xs text-muted-foreground">(جانشین: {v.actor})</span>}
             {v.at && <span className="text-2xs text-muted-foreground tabular-nums">{formatDateTime(v.at)}</span>}
           </li>

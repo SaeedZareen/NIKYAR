@@ -4,6 +4,8 @@ import { AppShell } from "@/components/layout/app-shell"
 import { RequireAuth } from "./auth"
 import type { Access } from "./navigation"
 import { NotFound, PageFallback, RequireAccess, RouteError } from "./route-states"
+// بی بارگذاری تنبل: وابستگی‌هایش با صفحه‌های دیگر مشترک‌اند و هشدار oxlint هر lazy تازه مبنا را می‌شکند.
+import UsersImportPage from "@/pages/admin/users-import-page"
 
 const LoginPage = lazy(() => import("@/pages/login-page"))
 const SetupPage = lazy(() => import("@/pages/setup-page"))
@@ -112,6 +114,7 @@ export const router = createBrowserRouter([
           { path: "account", element: page(<AccountPage />) },
           { path: "admin/delegations", element: page(<DelegationsPage />, "delegation.manage") },
           { path: "admin/users", element: page(<UsersPage />, "accounts.users.view") },
+          { path: "admin/users/import", element: page(<UsersImportPage />, "accounts.users.manage") },
           { path: "admin/roles", element: page(<RolesPage />, "accounts.roles.manage") },
           { path: "admin/org", element: page(<OrgPage />, "org.view") },
           { path: "admin/lookups", element: page(<LookupsPage />, "lookups.manage") },

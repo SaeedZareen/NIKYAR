@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useParams } from "react-router"
+import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Ban, Printer } from "lucide-react"
 import { toast } from "sonner"
@@ -93,6 +93,11 @@ function RequestView({ data, queryKey }: { data: Track; queryKey: unknown[] }) {
               <li key={t.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-3 py-2 text-xs">
                 <span className="font-medium">{t.title}</span>
                 <span className="text-muted-foreground">نزد {t.candidates.join("، ")}</span>
+                {t.mine && (
+                  <Link to={`/tasks/${t.id}`} className="font-semibold text-primary underline underline-offset-2">
+                    انجام این کار
+                  </Link>
+                )}
                 {t.due_at && <span className="text-2xs text-muted-foreground tabular-nums">مهلت: {formatDateTime(t.due_at)}</span>}
                 {t.overdue && <StatusBadge tone="destructive">دیرکرد</StatusBadge>}
               </li>

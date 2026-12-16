@@ -114,7 +114,7 @@ def test_no_deadline_no_escalation(org, form, admin):  # noqa: F811
     request = start(org, form, admin)
     task = open_task(request, "t1")
     assert task.due_at is None
-    assert deadlines.run() == "0 reminders, 0 escalations, 0 timers"
+    assert deadlines.run() == "0 reminders, 0 escalations, 0 timers, 0 stuck"
     assert ProcessVersion.objects.count() == 1
 
 
@@ -173,7 +173,7 @@ def test_wait_until_form_date_then_continue(org, dated_form, admin, monkeypatch)
     request = service.start(process, org["ceo"], {"subject": "x", "start_on": future})
     request.refresh_from_db()
     assert request.wake_at > timezone.now() and not request.tasks.exists()
-    assert deadlines.run().endswith("0 timers")
+    assert deadlines.run().endswith("0 timers, 0 stuck")
     later = request.wake_at + timedelta(minutes=1)
 
     class Later(dt.datetime):
@@ -182,7 +182,7 @@ def test_wait_until_form_date_then_continue(org, dated_form, admin, monkeypatch)
             return later
 
     monkeypatch.setattr(spiff_timer, "datetime", Later)
-    assert deadlines.run(later).endswith("1 timers")
+    assert deadlines.run(later).endswith("1 timers, 0 stuck")
     request.refresh_from_db()
     assert open_task(request, "t1") and request.wake_at is None
 

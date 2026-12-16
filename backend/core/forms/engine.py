@@ -41,6 +41,34 @@ from .fieldtypes import (
 
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
+# سقف عمق تعریف/داده (بسته‌ی اصلاحی ۶-ج): فرمول یا تعریف عمیق‌تر از این پیش از پردازش سنگین
+# (deepcopy، بررسی قاعده، پاک‌سازی داده) با خطای فارسی ۴۰۰ رد می‌شود، نه RecursionError و ۵۰۰.
+MAX_DEFINITION_DEPTH = 64
+MAX_DATA_DEPTH = 32
+
+
+def _too_deep(value, limit: int) -> bool:
+    """عمق تو در توی ساختار JSON با پیمایش تکراری (بی بازگشت) از سقف گذشته است؟"""
+    stack = [(value, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > limit:
+            return True
+        if isinstance(node, dict):
+            stack.extend((child, depth + 1) for child in node.values())
+        elif isinstance(node, (list, tuple)):
+            stack.extend((child, depth + 1) for child in node)
+    return False
+
+
+def ensure_not_too_deep(definition) -> None:
+    if _too_deep(definition, MAX_DEFINITION_DEPTH):
+        raise BusinessError(
+            "تعریف فرم بیش از حد تو در تو است؛ فرمول یا قاعده را ساده‌تر کنید.",
+            {"definition": "تعریف فرم بیش از حد تو در تو است؛ فرمول یا قاعده را ساده‌تر کنید."},
+        )
+
+
 FORMATS = FormatChecker(formats=())
 for _name, _check in {
     "jalali-date": is_jalali_date,
@@ -93,6 +121,7 @@ def normalize_definition(definition):
     """تعریف با متن‌های قالب‌دار پاک‌سازی‌شده (پیش از سنجش و ذخیره)؛ ساختار نادرست دست‌نخورده می‌ماند تا خطایش گزارش شود."""
     from .html import sanitize
 
+    ensure_not_too_deep(definition)
     if not isinstance(definition, dict):
         return definition
     definition = copy.deepcopy(definition)
@@ -130,6 +159,7 @@ def value_fields(definition: dict) -> list[dict]:
 
 def check_definition(definition) -> None:
     """تعریف نادرست را با پیام فارسی برای هر مسیر («sections.0.fields.2.label») رد می‌کند."""
+    ensure_not_too_deep(definition)
     errors: dict[str, str] = {}
     if not isinstance(definition, dict) or not isinstance(definition.get("sections"), list):
         raise BusinessError("تعریف فرم ساختار درستی ندارد.", {"definition": "تعریف فرم باید فهرست بخش‌ها (sections) را داشته باشد."})
@@ -289,6 +319,19 @@ def _check_field(field, path: str, seen: set, errors: dict, *, columns: int | No
             errors[f"{path}.{key}"] = f"«{title}» فقط برای فیلدهای دارای مقدار و به شکل بله/خیر است."
     if field.get("unique") and field["type"] not in UNIQUE_TYPES:
         errors[f"{path}.unique"] = f"نوع «{ftype.title}» مقدار یکتا نمی‌پذیرد."
+    # بن‌بست «فقط‌خواندنی + الزامی»: موتور مقدار ارسالی فیلد فقط‌خواندنی را دور می‌ریزد و از قبلی/پیش‌پر/
+    # پیش‌فرض نگه می‌دارد؛ بی منبع مقدار هیچ ثبتی نمی‌تواند الزام را برآورده کند (بسته‌ی اصلاحی ۴-ب).
+    if (
+        columns is not None
+        and (field.get("readonly") or "readonly_if" in field)
+        and (field.get("required") or "required_if" in field)
+        and "default" not in field
+        and "prefill" not in field
+    ):
+        errors[f"{path}.required"] = (
+            f"فیلد «{label}» هم فقط‌خواندنی است هم الزامی و نه مقدار پیش‌فرض دارد نه پیش‌پر؛ "
+            "هیچ ثبتی نمی‌تواند آن را پر کند. یکی از «فقط‌خواندنی» یا «الزامی» را بردارید یا پیش‌فرض/پیش‌پر بگذارید."
+        )
     sources = prefill_sources()
     if "prefill" in field and (field["prefill"] not in sources or field["type"] not in sources[field["prefill"]][1]):
         errors[f"{path}.prefill"] = f"پیش‌پر «{field['prefill']}» برای نوع «{ftype.title}» پذیرفته نیست."
@@ -468,7 +511,7 @@ def field_messages(ftype: FieldType, schema: dict, label: str, props: dict) -> d
 def compile_schema(definition: dict, *, title: str = "", partial: bool = False) -> dict:
     """
     JSON Schema (پیش‌نویس 2020-12) داده‌ی ثبت. partial: طرح پیش‌نویس، بدون الزامی بودن و کمینه‌ی تعداد.
-    همین طرح در مرورگر با ajv سنجیده می‌شود؛ قالب‌های ویژه (jalali-date، ir-*) در هر دو طرف ثبت شده‌اند.
+    همین طرح در مرورگر با اعتبارسنج مفسری بدون eval سنجیده می‌شود؛ قالب‌های ویژه (jalali-date، ir-*) در هر دو طرف ثبت شده‌اند.
     """
     fields = value_fields(definition)
     schema = {
@@ -508,6 +551,8 @@ def validate_data(definition: dict, data, ctx: Ctx) -> dict:
     """
     if not isinstance(data, dict):
         raise BusinessError("داده‌ی فرم ساختار درستی ندارد.", {"data": "داده‌ی فرم باید یک شیء باشد."})
+    if _too_deep(data, MAX_DATA_DEPTH):
+        raise BusinessError("داده‌ی فرم بیش از حد تو در تو است.", {"data": "داده‌ی فرم بیش از حد تو در تو است؛ مقدارها را ساده‌تر بفرستید."})
     server_fields = {f["id"] for f in value_fields(definition) if not REGISTRY[f["type"]].client_value}
     cleaned = {k: c for k, x in data.items() if k not in server_fields and (c := clean(x)) is not None}
     fields = {f["id"]: f for f in value_fields(definition)}
@@ -581,6 +626,11 @@ def _field_errors(field: dict, value, ctx: Ctx) -> dict[str, str]:
     """
     ftype, props, label = REGISTRY[field["type"]], props_of(field), field.get("label", "")
     schema = field_schema(field, ctx.partial)
+    # تعریف قدیمیِ منتشرشده با الگوی خطرناک (پیش از سد انتشار بسته‌ی ۶-ب): الگو اصلاً اجرا نمی‌شود
+    # تا ثبت خصمانه نخ سرور را نخواباند؛ مقدار با پیام خود طراح رد می‌شود و طراح باید الگو را اصلاح کند.
+    dangerous = _dangerous_patterns(field, props)
+    if dangerous:
+        schema = _without_patterns(schema, {pattern for _, pattern, _ in dangerous})
     validator = Draft202012Validator(schema, format_checker=FORMATS)
     errors: dict[str, str] = {}
     for err in sorted(validator.iter_errors(value), key=lambda e: list(e.absolute_path)):
@@ -596,6 +646,15 @@ def _field_errors(field: dict, value, ctx: Ctx) -> dict[str, str]:
                 errors.setdefault(f"{row}.{path[1]}", _row(schema, row, _message(schema["items"]["properties"][path[1]], err.validator)))
                 continue
         errors.setdefault("", _message(schema, err.validator))
+    if errors:
+        return errors
+    for column_id, _pattern, message in dangerous:
+        if column_id is None and isinstance(value, str):
+            return {"": message}
+        if column_id is not None and isinstance(value, list):
+            for row, values in enumerate(value):
+                if isinstance(values, dict) and isinstance(values.get(column_id), str):
+                    errors[f"{row}.{column_id}"] = _row(schema, row, message)
     if errors:
         return errors
     if ftype.code == "table":
@@ -625,3 +684,26 @@ def file_ids(definition: dict, data: dict | None) -> set[str]:
     for field in value_fields(definition):
         ids.update(REGISTRY[field["type"]].file_ids((data or {}).get(field["id"]), props_of(field)))
     return ids
+
+
+def _dangerous_patterns(field: dict, props: dict) -> list[tuple[str | None, str, str]]:
+    """الگوهای خطرناک خود فیلد یا ستون‌های جدولش: (شناسه‌ی ستون یا None، الگو، پیام فارسی)."""
+    found = []
+    candidates = [(None, field.get("label", ""), props)]
+    if field["type"] == "table":
+        candidates += [(c["id"], c.get("label", ""), props_of(c)) for c in props.get("columns", []) if isinstance(c, dict)]
+    for column_id, label, column_props in candidates:
+        pattern = column_props.get("pattern")
+        if pattern and v.dangerous_pattern(pattern):
+            message = column_props.get("pattern_message") or "«{label}» با الگوی خواسته‌شده سازگار نیست."
+            found.append((column_id, pattern, message.format(label=label)))
+    return found
+
+
+def _without_patterns(schema, patterns: set[str]):
+    """رونوشت طرح بی کلید patternهای خطرناک، تا اعتبارسنج آن‌ها را اجرا نکند."""
+    if isinstance(schema, dict):
+        return {k: _without_patterns(x, patterns) for k, x in schema.items() if not (k == "pattern" and x in patterns)}
+    if isinstance(schema, list):
+        return [_without_patterns(x, patterns) for x in schema]
+    return schema

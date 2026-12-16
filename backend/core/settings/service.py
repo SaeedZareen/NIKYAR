@@ -79,7 +79,7 @@ def write(request, code: str, values: dict) -> dict:
     # فیلدهایی که با تغییر مقدار کاری دارند (مثل تصاحب فایل جدید و حذف فایل قبلی)
     for name, f in fields.items():
         if hasattr(f, "on_change") and before[name] != after[name]:
-            f.on_change(before[name], after[name])
+            f.on_change(before[name], after[name], user=request.user)
     changes = {
         name: {"label": str(f.label or name), "old": _shown(f, before[name]), "new": _shown(f, after[name])}
         for name, f in fields.items()

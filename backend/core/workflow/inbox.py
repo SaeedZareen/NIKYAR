@@ -26,7 +26,7 @@ BOXES = ("mine", "group", "delegated", "done")
 def _open() -> QuerySet:
     return (
         Task.objects.filter(status=Task.Status.OPEN, request__status=Request.Status.RUNNING)
-        .select_related("request__process", "request__requester", "claimed_by")
+        .select_related("request__process", "request__requester", "claimed_by", "on_behalf_of")
         .annotate(candidate_count=Count("candidates", distinct=True))
     )
 
@@ -152,6 +152,7 @@ def votes(task: Task, decisions: list[dict]) -> list[dict]:
             {
                 "candidate": str(candidate),
                 "decision": labels.get(vote.decision, vote.decision) if vote else "",
+                "comment": vote.comment if vote else "",
                 "actor": str(vote.actor) if vote and vote.actor_id != candidate.pk else "",
                 "at": vote.at if vote else None,
             }

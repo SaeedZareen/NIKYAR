@@ -1,6 +1,8 @@
 import json
+import uuid
 import zipfile
-from datetime import datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -8,11 +10,14 @@ from django.core.management import call_command
 from django.db import connection
 from django.utils import timezone
 
-from core.accounts.models import User
+from core.accounts.models import Role, User
 from core.backup import service as backup
 from core.jobs import service as jobs
 from core.jobs.models import Job
 from core.jobs.registry import TASKS, Daily
+from core.kernel.api import BusinessError
+from core.lookups.models import LookupItem, LookupList
+from modules.hr.models import Employee, EmployeeEvent
 
 
 def local(hh, mm=0, day=0):
@@ -143,3 +148,99 @@ class TestBackup:
             assert User.objects.filter(username="in_backup").exists() and not User.objects.filter(username=f"after_{fmt}").exists()
             # کلیدهای اصلی و شمارنده‌ها سالم: ردیف تازه پس از بازیابی ساخته می‌شود
             assert User.objects.create(username=f"new_{fmt}").pk > User.objects.get(username="in_backup").pk
+
+    def _old_jsonl_archive(self, tmp_path, extra_rows=()):
+        """پشتیبان jsonl ساختگیِ پیش از accounts.0003/0004: کاربر بدون failed_logins و auth_source."""
+        suffix = uuid.uuid4().hex[:8]
+        role = Role.objects.create(name=f"نقش قدیمی {suffix}", permissions=["users.view"])
+        moment = datetime(2026, 12, 13, 10, 0, tzinfo=UTC)
+        user = User.objects.create(username=f"old_backup_user_{suffix}", first_name="قدیمی", last_name="پشتیبان", last_login=moment)
+        user.roles.add(role)
+        lookup_list = LookupList.objects.create(code=f"old-employment-{suffix}", name="نوع استخدام قدیمی")
+        lookup_item = LookupItem.objects.create(list=lookup_list, code="official", title="رسمی")
+        employee = Employee.objects.create(
+            personnel_code=f"OLD-{suffix}",
+            first_name="قدیمی",
+            last_name="پشتیبان",
+            national_code=f"{int(suffix, 16) % 10**10:010d}",
+            gender="male",
+            hire_date=date(2020, 3, 20),
+            employment_type=lookup_item,
+            user=user,
+            extra={"note": "json"},
+        )
+        event = EmployeeEvent.objects.create(employee=employee, kind="leave", start_date=date(2026, 12, 1), days=Decimal("2.50"), hours=Decimal("0.00"))
+        EmployeeEvent.objects.filter(pk=event.pk).update(created_at=moment)
+
+        dump = tmp_path / "dump.jsonl"
+        backup._dump(backup.DEFAULT, dump)
+        keep = {"accounts.role", "accounts.user", "lookups.lookuplist", "lookups.lookupitem", "hr.employee", "hr.employeeevent"}
+        rows = []
+        for line in dump.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            if row["model"] not in keep:
+                continue
+            if row["model"] == "accounts.user":
+                for field in ("failed_logins", "locked_until", "password_changed_at", "must_change_password", "auth_source"):
+                    row["fields"].pop(field, None)
+            rows.append(row)
+        rows.extend(extra_rows)
+        migrations = backup._applied_migrations()
+        migrations["accounts"] = migrations["accounts"][:2]
+        assert migrations["accounts"][-1] == "0002_user_signature"
+        manifest = {
+            "format": 2,
+            "engine": "postgresql",
+            "version": "0.5.0",
+            "created_at": "2026-12-13T10:00:00+03:30",
+            "kind": "manual",
+            "org_name": "سازمان قدیمی",
+            "created_by": "",
+            "migrations": migrations,
+        }
+        archive = tmp_path / "old-backup.zip"
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False))
+            z.writestr(backup.DATA_FILE, "\n".join(json.dumps(r, ensure_ascii=False) for r in rows))
+            z.writestr("media/files/old.bin", b"old-media")
+        return archive, user, role, event, moment
+
+    def test_restore_old_jsonl_backup_before_addfield(self, api, settings, tmp_path):
+        """پشتیبان PostgreSQL قدیمی‌تر از AddField روی کد امروز بازیابی می‌شود (A2-01)."""
+        archive, user, role, event, moment = self._old_jsonl_archive(tmp_path)
+        user_pk, role_pk, event_pk = user.pk, role.pk, event.pk
+        User.objects.create(username="after_old_backup")
+
+        r = api.post(
+            "/api/backups/upload-restore/",
+            {"file": SimpleUploadedFile("old.zip", archive.read_bytes()), "confirm": "بازیابی"},
+            format="multipart",
+        )
+        assert r.status_code == 200, r.json()
+        assert not User.objects.filter(username="after_old_backup").exists()
+        restored = User.objects.get(pk=user_pk)
+        assert restored.failed_logins == 0 and restored.auth_source == "local"
+        assert [r.pk for r in restored.roles.all()] == [role_pk]
+        assert restored.roles.get().permissions == ["users.view"]
+        # اصلاحیه‌ی ۱: فیلتر بازه‌ی زمانی روی DateTime بازیابی‌شده و مقدار دقیق Decimal
+        assert User.objects.filter(pk=user_pk, last_login__lt=moment + timedelta(seconds=1)).exists()
+        assert User.objects.filter(pk=user_pk, last_login__gt=moment - timedelta(seconds=1)).exists()
+        restored_event = EmployeeEvent.objects.get(pk=event_pk)
+        assert str(restored_event.days) == "2.50"
+        assert EmployeeEvent.objects.filter(pk=event_pk, created_at__lt=moment + timedelta(seconds=1)).exists()
+        assert Employee.objects.get(personnel_code__startswith="OLD-").extra == {"note": "json"}
+        assert (settings.MEDIA_ROOT / "files" / "old.bin").read_bytes() == b"old-media"
+        # migrationها به سر خط رسیده‌اند و ردیف تازه ساخته می‌شود
+        assert backup._applied_migrations()["accounts"][-1] == "0005_login_challenge"
+        assert User.objects.create(username="new_after_old").pk > user_pk
+
+    def test_restore_old_jsonl_unknown_model_or_field_is_clear_error(self, settings, tmp_path):
+        User.objects.create(username="keep_me")
+        for extra, needle in (
+            ({"model": "accounts.ghost", "pk": 1, "fields": {}}, "accounts.ghost"),
+            ({"model": "accounts.role", "pk": 999, "fields": {"name": "x", "ghost_field": 1}}, "ghost_field"),
+        ):
+            archive, *_ = self._old_jsonl_archive(tmp_path, extra_rows=[extra])
+            with pytest.raises(BusinessError, match=needle):
+                backup.restore(archive, safety=False)
+            assert User.objects.filter(username="keep_me").exists()

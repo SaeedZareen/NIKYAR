@@ -118,6 +118,20 @@ class UserSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        # سد granter برای بازنشانی و غیرفعال‌سازی هم هست: راهبر کاربران حساب پرمجوزتر از خودش را نمی‌گیرد.
+        request = self.context.get("request")
+        taking_over = (
+            self.instance is not None
+            and request is not None
+            and not request.user.is_superuser
+            and self.instance.pk != request.user.pk
+            and (attrs.get("password") or attrs.get("is_active") is False)
+            and not set(self.instance.permission_codes()) <= granter_permissions(request.user)
+        )
+        if taking_over:
+            raise serializers.ValidationError(
+                "این کاربر مجوزهایی دارد که خودتان ندارید؛ بازنشانی گذرواژه یا غیرفعال‌کردنش فقط با مدیر کل یا دارنده‌ی همه‌ی آن مجوزها ممکن است."
+            )
         password = attrs.get("password")
         if password and self.instance is not None and self.instance.auth_source == User.AuthSource.LDAP:
             raise serializers.ValidationError({"password": "گذرواژه‌ی این کاربر در Active Directory است و همان‌جا عوض می‌شود."})
@@ -137,7 +151,9 @@ class UserSerializer(serializers.ModelSerializer):
 
     def create(self, validated):
         password = validated.pop("password")
-        temporary = validated.pop("must_change_password", True)
+        validated.pop("must_change_password", None)
+        # گذرواژه‌ای که راهبر برای دیگری می‌گذارد همیشه موقت است؛ کلاینت خاموشش نمی‌کند.
+        temporary = True
         roles = validated.pop("roles", [])
         user = User(**validated)
         user.save()
@@ -147,10 +163,11 @@ class UserSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated):
         password = validated.pop("password", "")
-        temporary = validated.pop("must_change_password", True)
+        validated.pop("must_change_password", None)
         instance = super().update(instance, validated)
         if password:
-            security.set_password(instance, password, temporary=temporary and instance != self.context["request"].user)
+            # بازنشانی گذرواژه‌ی دیگری همیشه با تغییر اجباری در ورود بعدی است.
+            security.set_password(instance, password, temporary=instance != self.context["request"].user)
         return instance
 
 
@@ -306,6 +323,61 @@ class ProfileSerializer(serializers.ModelSerializer):
         old = str(instance.signature_id) if instance.signature_id else ""
         new = validated.pop("signature", old)
         if new != old:
-            self.fields["signature"].on_change(old, new)
+            self.fields["signature"].on_change(old, new, user=self.context["request"].user)
             instance.signature_id = new or None
         return super().update(instance, validated)
+
+
+class UserImportInspectSerializer(serializers.Serializer):
+    file = serializers.FileField(label="فایل")
+
+
+class UserImportRunSerializer(serializers.Serializer):
+    file = serializers.FileField(label="فایل")
+    mapping = serializers.JSONField(help_text="سرستون فایل ← کلید فیلد حساب")
+    commit = serializers.BooleanField(default=False)
+
+    def validate_mapping(self, value):
+        if not isinstance(value, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in value.items()):
+            raise serializers.ValidationError("نگاشت ستون‌ها معتبر نیست.")
+        return value
+
+
+class UserImportColumnSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+
+
+class UserImportInspectResultSerializer(serializers.Serializer):
+    headers = serializers.ListField(child=serializers.CharField())
+    suggested = serializers.DictField(child=serializers.CharField())
+    columns = UserImportColumnSerializer(many=True)
+    row_count = serializers.IntegerField()
+
+
+class UserImportRowSerializer(serializers.Serializer):
+    row = serializers.IntegerField()
+    username = serializers.CharField()
+    name = serializers.CharField()
+    action = serializers.ChoiceField(choices=["create", "error"])
+    link_note = serializers.CharField(allow_blank=True)
+    errors = serializers.DictField(child=serializers.CharField(), required=False)
+
+
+class UserImportCountsSerializer(serializers.Serializer):
+    create = serializers.IntegerField()
+    error = serializers.IntegerField()
+    over_capacity = serializers.IntegerField()
+
+
+class UserImportLicenseSerializer(serializers.Serializer):
+    max_users = serializers.IntegerField()
+    active_users = serializers.IntegerField()
+    capacity_left = serializers.IntegerField()
+
+
+class UserImportResultSerializer(serializers.Serializer):
+    rows = UserImportRowSerializer(many=True)
+    counts = UserImportCountsSerializer()
+    license = UserImportLicenseSerializer()
+    committed = serializers.BooleanField()

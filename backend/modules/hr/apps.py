@@ -11,6 +11,7 @@ from core.kernel.registry import (
     NumberingSpec,
     ProfileValue,
     ReadyProcess,
+    ReadyRole,
     RoleSlot,
     SettingsSection,
     WorkflowAction,
@@ -179,12 +180,41 @@ class HrConfig(AppConfig):
         ProfileValue(code="leave_balance", title="مانده‌ی مرخصی استحقاقی (روز)", types=frozenset({"text"}), resolve="modules.hr.profile.leave_balance"),
     ]
     nikyar_role_slots = [
-        RoleSlot(code="hr.hr", title="کارشناس منابع انسانی", resolve="modules.hr.roles.hr_role"),
-        RoleSlot(code="hr.finance", title="امور مالی", resolve="modules.hr.roles.finance_role"),
-        RoleSlot(code="hr.ceo", title="مدیرعامل", resolve="modules.hr.roles.ceo_role"),
-        RoleSlot(code="hr.it", title="فناوری اطلاعات", resolve="modules.hr.roles.it_role"),
-        RoleSlot(code="hr.assets", title="اموال و تدارکات", resolve="modules.hr.roles.assets_role"),
+        RoleSlot(code="hr.hr", title="کارشناس منابع انسانی", resolve="modules.hr.roles.hr_role", settings_section="hr-roles", settings_field="hr_role"),
+        RoleSlot(code="hr.finance", title="امور مالی", resolve="modules.hr.roles.finance_role", settings_section="hr-roles", settings_field="finance_role"),
+        RoleSlot(code="hr.ceo", title="مدیرعامل", resolve="modules.hr.roles.ceo_role", settings_section="hr-roles", settings_field="ceo_role"),
+        RoleSlot(code="hr.it", title="فناوری اطلاعات", resolve="modules.hr.roles.it_role", settings_section="hr-roles", settings_field="it_role"),
+        RoleSlot(code="hr.assets", title="اموال و تدارکات", resolve="modules.hr.roles.assets_role", settings_section="hr-roles", settings_field="assets_role"),
     ]
+    # نقش‌های آماده‌ی روز اول و نگاشت پیش‌فرض جایگاه‌های فرایند آماده؛ سازمان بعداً در «تنظیمات › منابع انسانی» عوضشان می‌کند.
+    nikyar_ready_roles = [
+        ReadyRole(
+            name="کارشناس منابع انسانی",
+            description="پرونده‌های پرسنلی و مرحله‌ی منابع انسانی فرایندهای آماده (مرخصی، مأموریت و…).",
+            permissions=("accounts.users.view", "org.view", "hr.view", "hr.manage"),
+            slot="hr.hr",
+        ),
+        ReadyRole(
+            name="مدیر منابع انسانی",
+            description="همه‌ی کار کارشناس منابع انسانی، به‌علاوه‌ی ساختار سازمانی، فهرست‌های پایه و جانشینی‌ها.",
+            permissions=("accounts.users.view", "org.view", "org.manage", "lookups.manage", "delegation.manage", "hr.view", "hr.manage"),
+        ),
+        ReadyRole(
+            name="امور مالی",
+            description="گیرنده‌ی مرحله‌ی امور مالی فرایندهای آماده‌ی پرسنلی.",
+            permissions=("accounts.users.view", "org.view"),
+            slot="hr.finance",
+        ),
+        ReadyRole(
+            name="مدیرعامل",
+            description="گیرنده‌ی تأیید نهایی و مبالغ بالاتر از سقف در فرایندهای آماده.",
+            permissions=("accounts.users.view", "org.view"),
+            slot="hr.ceo",
+        ),
+        ReadyRole(name="فناوری اطلاعات", description="گیرنده‌ی مرحله‌ی فناوری اطلاعات در تسویه‌حساب و ورود کارمند.", slot="hr.it"),
+        ReadyRole(name="اموال و تدارکات", description="گیرنده‌ی مرحله‌ی اموال و تدارکات در تسویه‌حساب و ورود کارمند.", slot="hr.assets"),
+    ]
+    nikyar_user_linkers = ["modules.hr.linking.link_user"]
     nikyar_workflow_actions = [
         WorkflowAction(
             code="hr.record",

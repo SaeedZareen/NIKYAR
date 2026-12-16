@@ -20,7 +20,10 @@ from .signing import LicenseError, verify
 
 TRIAL_DAYS = 30
 TRIAL_USERS = 50
+# هشدار سلامت سامانه به راهبران (monitoring)؛ بنر روی صفحه‌ها آستانه‌ی جدا و نزدیک‌تری دارد
 WARN_DAYS = 30
+# بنر انقضا فقط وقتی «روز مانده»ی نمایشی (days_left + 1) به این عدد برسد یا گذشته باشد (بسته‌ی ۸-ج)
+BANNER_DAYS = 7
 
 
 def install_id() -> str:

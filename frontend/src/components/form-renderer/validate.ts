@@ -1,6 +1,7 @@
-// اعتبارسنجی داده‌ی فرم در مرورگر با همان JSON Schema سرور (ajv، پیش‌نویس 2020-12).
+// اعتبارسنجی داده‌ی فرم در مرورگر با همان JSON Schema سرور (پیش‌نویس 2020-12).
 // پیام‌ها از x-messages همان طرح خوانده می‌شوند؛ پس متن خطاها فقط در سرور نوشته شده است.
-import Ajv2020, { type ValidateFunction } from "ajv/dist/2020"
+// اعتبارسنج مفسری است و در زمان اجرا تابع نمی‌سازد (eval ندارد) تا زیر CSP تولید
+// (script-src 'self' بدون unsafe-eval) هم کار کند؛ کامپایل زمان‌اجرای طرح آنجا بی‌صدا می‌مرد.
 import type { FieldErrors, Resolver } from "react-hook-form"
 import { parseJalali, toFaDigits } from "@/lib/format"
 import {
@@ -19,7 +20,25 @@ import { applyRules, formRuleErrors } from "./rules"
 export type JsonSchema = Record<string, unknown>
 
 type SchemaNode = {
+  type?: string | string[]
+  format?: string
+  pattern?: string
+  minLength?: number
+  maxLength?: number
+  minimum?: number
+  maximum?: number
+  minItems?: number
+  maxItems?: number
+  uniqueItems?: boolean
+  enum?: unknown[]
+  const?: unknown
+  anyOf?: SchemaNode[]
+  allOf?: SchemaNode[]
+  oneOf?: SchemaNode[]
+  not?: SchemaNode
   properties?: Record<string, SchemaNode>
+  required?: string[]
+  additionalProperties?: boolean | SchemaNode
   items?: SchemaNode
   "x-nikyar-type"?: string
   "x-messages"?: Record<string, string>
@@ -29,7 +48,6 @@ type SchemaNode = {
 
 const isJalaliDate = (v: string) => /^\d{4}\/\d{2}\/\d{2}$/.test(v) && parseJalali(v) !== undefined
 
-const ajv = new Ajv2020({ allErrors: true, strict: false })
 // سرور فقط شکل یکسان‌شده (رقم لاتین) را می‌پذیرد؛ پس اینجا هم شکل دیگر نادرست است.
 const canonical = (check: (v: string) => boolean) => (value: string) => /^\d+$/.test(value) && check(value)
 const FORMATS: Record<string, (value: string) => boolean> = {
@@ -45,9 +63,103 @@ const FORMATS: Record<string, (value: string) => boolean> = {
   "ir-iban": (v) => /^IR\d{24}$/.test(v) && isValidIban(v),
   "ir-card-number": canonical(isValidCardNumber),
 }
-for (const [name, validate] of Object.entries(FORMATS)) ajv.addFormat(name, { type: "string", validate })
 
-const compiled = new WeakMap<JsonSchema, ValidateFunction>()
+type SchemaError = { path: string[]; keyword: string }
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
+
+function typeMatches(type: string, value: unknown): boolean {
+  switch (type) {
+    case "string":
+      return typeof value === "string"
+    case "number":
+      return typeof value === "number" && Number.isFinite(value)
+    case "integer":
+      return typeof value === "number" && Number.isInteger(value)
+    case "boolean":
+      return typeof value === "boolean"
+    case "array":
+      return Array.isArray(value)
+    case "object":
+      return isObject(value)
+    case "null":
+      return value === null
+    default:
+      return true
+  }
+}
+
+const deepEqual = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+/**
+ * خطاهای یک مقدار در برابر یک گره‌ی طرح؛ همان کلیدواژه‌هایی که موتور سرور تولید می‌کند
+ * (type، format، pattern، طول، بازه، شمار و یکتایی موردها، enum/const، anyOf و شیء/فهرست).
+ * کلیدواژه فقط روی نوع خودش اعمال می‌شود، مثل JSON Schema و اعتبارسنج سرور.
+ */
+function collect(node: SchemaNode, value: unknown, path: string[], errors: SchemaError[]): void {
+  if (node.type !== undefined) {
+    const types = Array.isArray(node.type) ? node.type : [node.type]
+    if (!types.some((t) => typeMatches(t, value))) errors.push({ path, keyword: "type" })
+  }
+  if ("const" in node && !deepEqual(value, node.const)) errors.push({ path, keyword: "const" })
+  if (node.enum !== undefined && !node.enum.some((option) => deepEqual(value, option))) errors.push({ path, keyword: "enum" })
+
+  if (typeof value === "string") {
+    const length = [...value].length
+    if (node.minLength !== undefined && length < node.minLength) errors.push({ path, keyword: "minLength" })
+    if (node.maxLength !== undefined && length > node.maxLength) errors.push({ path, keyword: "maxLength" })
+    if (node.pattern !== undefined) {
+      let matches = false
+      try {
+        matches = new RegExp(node.pattern).test(value)
+      } catch {
+        matches = false
+      }
+      if (!matches) errors.push({ path, keyword: "pattern" })
+    }
+    const format = node.format !== undefined ? FORMATS[node.format] : undefined
+    if (format && !format(value)) errors.push({ path, keyword: "format" })
+  }
+
+  if (typeof value === "number") {
+    if (node.minimum !== undefined && value < node.minimum) errors.push({ path, keyword: "minimum" })
+    if (node.maximum !== undefined && value > node.maximum) errors.push({ path, keyword: "maximum" })
+  }
+
+  if (Array.isArray(value)) {
+    if (node.minItems !== undefined && value.length < node.minItems) errors.push({ path, keyword: "minItems" })
+    if (node.maxItems !== undefined && value.length > node.maxItems) errors.push({ path, keyword: "maxItems" })
+    if (node.uniqueItems && new Set(value.map((item) => JSON.stringify(item))).size !== value.length)
+      errors.push({ path, keyword: "uniqueItems" })
+    if (node.items) value.forEach((item, i) => collect(node.items as SchemaNode, item, [...path, String(i)], errors))
+  }
+
+  if (isObject(value)) {
+    for (const name of node.required ?? [])
+      if (!(name in value)) errors.push({ path: [...path, name], keyword: "required" })
+    for (const [name, child] of Object.entries(node.properties ?? {}))
+      if (name in value) collect(child, value[name], [...path, name], errors)
+    if (node.additionalProperties === false) {
+      const known = new Set(Object.keys(node.properties ?? {}))
+      for (const name of Object.keys(value)) if (!known.has(name)) errors.push({ path, keyword: "additionalProperties" })
+    } else if (isObject(node.additionalProperties)) {
+      const known = new Set(Object.keys(node.properties ?? {}))
+      for (const [name, item] of Object.entries(value))
+        if (!known.has(name)) collect(node.additionalProperties as SchemaNode, item, [...path, name], errors)
+    }
+  }
+
+  if (node.anyOf && !node.anyOf.some((sub) => passes(sub, value))) errors.push({ path, keyword: "anyOf" })
+  if (node.oneOf && node.oneOf.filter((sub) => passes(sub, value)).length !== 1) errors.push({ path, keyword: "oneOf" })
+  if (node.allOf) for (const sub of node.allOf) collect(sub, value, path, errors)
+  if (node.not && passes(node.not, value)) errors.push({ path, keyword: "not" })
+}
+
+function passes(node: SchemaNode, value: unknown): boolean {
+  const errors: SchemaError[] = []
+  collect(node, value, [], errors)
+  return errors.length === 0
+}
 
 function message(node: SchemaNode, keyword: string): string {
   const messages = node["x-messages"] ?? {}
@@ -59,18 +171,12 @@ function message(node: SchemaNode, keyword: string): string {
  * هم‌ارز engine.validate_data سرور برای بررسی‌هایی که در مرورگر ممکن است.
  */
 export function validate(schema: JsonSchema, payload: Record<string, unknown>): Record<string, string> {
-  let fn = compiled.get(schema)
-  if (!fn) {
-    fn = ajv.compile(schema)
-    compiled.set(schema, fn)
-  }
-  if (fn(payload)) return {}
+  const found: SchemaError[] = []
+  collect(schema as SchemaNode, payload, [], found)
   const root = schema as SchemaNode
   const errors: Record<string, string> = {}
-  for (const err of fn.errors ?? []) {
-    const path = err.instancePath.split("/").slice(1)
-    if (err.keyword === "required") path.push(String((err.params as { missingProperty: string }).missingProperty))
-    const [id, row, column] = path
+  for (const err of found) {
+    const [id, row, column] = err.path
     const node = root.properties?.[id]
     if (!node) continue
     let key = id
@@ -84,7 +190,6 @@ export function validate(schema: JsonSchema, payload: Record<string, unknown>): 
   }
   return errors
 }
-
 /** نوع‌هایی که مقدارشان را سرور می‌گذارد (امضا، ثبت‌کننده، محاسبه‌ای). */
 const SERVER_TYPES = new Set(["signature", "submitter", "calculated"])
 
