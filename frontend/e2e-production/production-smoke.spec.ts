@@ -108,7 +108,14 @@ test("ثبت درخواست و تأیید مدیر روی بیلد تولید ب
   await bossPage.getByLabel("نام کاربری", { exact: true }).fill(bossName)
   await bossPage.getByLabel("گذرواژه", { exact: true }).fill(PASSWORD)
   await bossPage.getByRole("button", { name: "ورود" }).click()
-  await expect(bossPage.getByRole("heading", { level: 1, name: "پیشخوان" })).toBeVisible()
+  // گذرواژه‌ای که راهبر برای دیگری می‌گذارد همیشه موقت است (بسته‌ی اصلاحی ۳)؛
+  // مدیر در نخستین ورود گذرواژه‌ی تازه می‌گذارد، مثل مشتری واقعی.
+  await expect(bossPage.getByRole("heading", { level: 1, name: "تعیین گذرواژه‌ی تازه" })).toBeVisible()
+  await bossPage.getByLabel("گذرواژه‌ی فعلی", { exact: true }).fill(PASSWORD)
+  await bossPage.getByLabel("گذرواژه‌ی جدید", { exact: true }).fill(`${PASSWORD}-2`)
+  await bossPage.getByLabel("تکرار گذرواژه‌ی جدید", { exact: true }).fill(`${PASSWORD}-2`)
+  await bossPage.getByRole("button", { name: "ذخیره‌ی تغییرات" }).click()
+  await expect(bossPage.getByRole("heading", { level: 1, name: "پیشخوان" })).toBeVisible({ timeout: 30_000 })
   await bossPage.goto("/tasks")
   await expect(bossPage.getByRole("heading", { level: 1, name: "کارتابل" })).toBeVisible()
   await bossPage.getByRole("tabpanel").getByText(title).first().click()
