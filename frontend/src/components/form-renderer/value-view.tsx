@@ -31,7 +31,7 @@ export function FormSummary({ definition, data, rules, title, submitted = false 
         if (!fields.length) return null
         return (
           <section key={section.id} aria-label={section.title || title} className="flex flex-col gap-1.5">
-            <h3 className="border-b pb-1 text-xs font-semibold">{section.title || title}</h3>
+            <h2 className="border-b pb-1 text-xs font-semibold">{section.title || title}</h2>
             <dl className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(8rem,auto)_1fr]">
               {fields.map((f) => (
                 <React.Fragment key={f.id}>
@@ -151,6 +151,8 @@ function FieldValue({ field, value, submitted = false }: { field: FieldDef; valu
       return <img src={`${fileUrl(String(value))}?inline=1`} alt={`امضای «${field.label}»`} className="h-16 rounded border bg-white" />
     case "table":
       return <GroupValue field={field} rows={value as Record<string, unknown>[]} />
+    case "text":
+      return <>{fieldText(field, value, NO_NAMES)}</>
     default:
       return <>{String(value)}</>
   }

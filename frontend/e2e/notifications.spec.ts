@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { expectAccessible } from "./helpers"
+import { expectAccessible, loginWithTemporaryPassword } from "./helpers"
 
 async function adminApi(page: Page, method: string, url: string, body: unknown) {
   return page.evaluate(
@@ -13,33 +13,32 @@ async function adminApi(page: Page, method: string, url: string, body: unknown) 
 }
 
 test.describe("اعلان‌ها", () => {
-  test("تغییر گذرواژه‌ی کاربر به دست راهبر در زنگوله‌ی همان کاربر دیده می‌شود", async ({ page, browser }, info) => {
+  test("تغییر گذرواژه‌ی کاربر به دست مدیر سامانه در زنگوله‌ی همان کاربر دیده می‌شود", async ({ page, browser }, info) => {
     const username = `notif_${info.project.name}_${Date.now()}`
     await page.goto("/")
-    const user = await adminApi(page, "POST", "/api/auth/users/", { username, first_name: "مینا", last_name: "اعلانی", gender: "female", must_change_password: false, password: "First-Pass-123" })
-    await adminApi(page, "PATCH", `/api/auth/users/${user.id}/`, { must_change_password: false, password: "Second-Pass-456" })
+    const user = await adminApi(page, "POST", "/api/auth/users/", { username, first_name: "مینا", last_name: "اعلانی", gender: "female", password: "First-Pass-123" })
+    await adminApi(page, "PATCH", `/api/auth/users/${user.id}/`, { password: "Second-Pass-456" })
 
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...(info.project.use.viewport ? { viewport: info.project.use.viewport } : {}) })
     const other = await context.newPage()
-    await other.goto("/login")
-    await other.getByLabel("نام کاربری", { exact: true }).fill(username)
-    await other.getByLabel("گذرواژه", { exact: true }).fill("Second-Pass-456")
-    await other.getByRole("button", { name: "ورود" }).click()
+    // گذرواژه‌ی بازنشانی‌شده به دست مدیر سامانه موقت است؛ کاربر در نخستین ورود گذرواژه‌ی خودش را می‌گذارد
+    // و همان تغییر هم اعلان خودش را دارد، پس سه اعلان خوانده‌نشده هست: ساخت حساب، تغییر مدیر سامانه، تغییر خودش.
+    await loginWithTemporaryPassword(other, username, "Second-Pass-456")
 
-    const bell = other.getByRole("button", { name: "اعلان‌ها، ۲ خوانده‌نشده" })
+    const bell = other.getByRole("button", { name: "اعلان‌ها، ۳ خوانده‌نشده" })
     await expect(bell).toBeVisible()
     await bell.click()
     const latest = other.getByRole("list", { name: "آخرین اعلان‌ها" })
-    await expect(latest.getByRole("listitem")).toHaveCount(2)
+    await expect(latest.getByRole("listitem")).toHaveCount(3)
     await expect(latest).toContainText("خانم مینا اعلانی، حساب کاربری شما در نیک‌یار ساخته شد.")
     await expect(latest).toContainText("توسط مدیر سامانه تغییر کرد")
     await expectAccessible(other)
 
-    await latest.getByRole("button", { name: /گذرواژه‌ی شما/ }).click()
-    await expect(other.getByRole("button", { name: "اعلان‌ها، ۱ خوانده‌نشده" })).toBeVisible()
+    await latest.getByRole("button", { name: /گذرواژه‌ی شما/ }).filter({ hasText: "توسط مدیر سامانه" }).click()
+    await expect(other.getByRole("button", { name: "اعلان‌ها، ۲ خوانده‌نشده" })).toBeVisible()
 
     await other.goto("/notifications")
-    await expect(other.getByText("۱ اعلان خوانده‌نشده")).toBeVisible()
+    await expect(other.getByText("۲ اعلان خوانده‌نشده")).toBeVisible()
     await other.getByRole("button", { name: "همه خوانده شد" }).click()
     await expect(other.getByText("همه‌ی اعلان‌ها خوانده شده‌اند.")).toBeVisible()
     await expect(other.getByRole("banner").getByRole("button", { name: "اعلان‌ها", exact: true })).toBeVisible()

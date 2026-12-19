@@ -29,6 +29,11 @@ class SystemSettings(serializers.Serializer):
     submit_rate = count_field("سقف ثبت نهایی فرم در دقیقه", 10, 1, 1000, "بار")
     quick_link_days = count_field("اعتبار پیوند تأیید سریع (روز)", 3, 1, 30, "روز")
     jobs_keep_days = count_field("نگه‌داری سابقه‌ی کارهای سامانه (روز)", 30, 1, 365, "روز")
+    # سقف نگه‌داری داده‌های رشدکننده (بسته‌ی اصلاحی ۱۵)؛ کار روزانه‌ی retention.cleanup اجراشان می‌کند
+    notifications_keep_days = count_field("نگه‌داری اعلان خوانده‌شده (روز)", 180, 1, 3650, "روز")
+    deliveries_keep_days = count_field("نگه‌داری گزارش ارسال پیامک و ایمیل (روز)", 180, 1, 3650, "روز")
+    audit_keep_days = count_field("نگه‌داری سوابق تغییرات (روز)", 730, 1, 3650, "روز")
+    request_draft_days = count_field("حذف پیش‌نویس درخواست گردش کار پس از (روز)", 90, 1, 3650, "روز")
     # امنیت ورود (6.5)؛ صفر یعنی خاموش
     password_min_length = count_field("کمترین طول گذرواژه", 8, 6, 64, "نویسه")
     password_mixed = serializers.BooleanField(label="گذرواژه با حرف و رقم", default=True)

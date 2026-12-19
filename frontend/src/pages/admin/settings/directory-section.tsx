@@ -187,7 +187,7 @@ function DirectoryForm({ section, data }: { section: SectionInfo; data: Director
         control={form.control}
         name="auto_create"
         label={LABELS.auto_create}
-        description="کاربر AD در نخستین ورود خودکار ساخته می‌شود (نام، ایمیل و موبایل از AD) و نقش‌هایش را راهبر در «کاربران» می‌دهد. خاموش: فقط کاربرانی که راهبر از پیش ساخته است."
+        description="کاربر AD در نخستین ورود خودکار ساخته می‌شود (نام، ایمیل و موبایل از AD) و نقش‌هایش را مدیر سامانه در «کاربران» می‌دهد. خاموش: فقط کاربرانی که مدیر سامانه از پیش ساخته است."
         render={({ field, id }) => <Toggle id={id} value={field.value} onChange={field.onChange} on="روشن" off="خاموش" />}
       />
     </SettingsForm>

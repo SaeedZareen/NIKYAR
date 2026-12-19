@@ -100,7 +100,7 @@ function Row({ id, label, help, error, children }: { id: string; label: string; 
 
 function SectionProperties({ definition, section, errors, readOnly, onChange }: { definition: FormDefinition; section: SectionDef; errors: Record<string, string>; readOnly: boolean; onChange: (c: (s: SectionDef) => SectionDef, key: string) => void }) {
   return (
-    <fieldset disabled={readOnly} className="flex flex-col gap-3 p-3">
+    <fieldset disabled={readOnly} className="flex flex-col gap-3 p-3 [&>*]:shrink-0">
       <p className="text-xs font-semibold">ویژگی‌های بخش</p>
       <Row id="section-title" label="عنوان بخش" error={errors.title}>
         <Input id="section-title" value={section.title ?? ""} maxLength={150} onChange={(e) => onChange((s) => ({ ...s, title: e.target.value }), `title:${section.id}`)} />
@@ -183,7 +183,10 @@ function FieldProperties({ definition, field, group, columns, spec, errors, read
   // ویژگی‌های سطح فرم (فقط‌خواندنی، یکتا، پیش‌پر، شرط‌ها) برای فیلد درون گروه نیستند
   const formLevel = valueField && !group
   return (
-    <fieldset disabled={readOnly} className="flex flex-col gap-3 p-3">
+    // shrink-0 و container-type:normal روی گروه‌های ویژگی: روی صفحه‌ی کوتاه، ردیف‌های ویژگی در
+    // Sheet ارتفاع صفر می‌گرفتند و دیده نمی‌شدند (مثلاً «نام هر مورد» گروه تکرارشونده پس از انتخاب
+    // نمایش «کارت»)؛ پنل باید پیمایش شود، نه فشرده. ویژگی‌های پنل جهت پاسخ‌گوی کانتینر نمی‌خواهند.
+    <fieldset disabled={readOnly} className="flex flex-col gap-3 p-3 [&>*]:shrink-0">
       <div className="flex items-baseline gap-2">
         <p className="text-xs font-semibold">{spec.title}</p>
         <span className="text-2xs text-muted-foreground">{group ? `درون «${group.label}»` : spec.group}</span>
@@ -191,7 +194,7 @@ function FieldProperties({ definition, field, group, columns, spec, errors, read
       {/* ایراد خود نوع (مثلاً پیوست در خانه‌ی جدول) */}
       {errors.type && <FieldError>{errors.type}</FieldError>}
       {field.type === "table" && <p className="text-2xs text-muted-foreground">برای افزودن فیلد به این گروه، گروه را روی بوم انتخاب کنید و نوع فیلد را از جعبه‌ابزار بزنید یا روی فیلدهای گروه بکشید.</p>}
-      <FieldGroup className="gap-3">
+      <FieldGroup className="gap-3 [container-type:normal] [&>*]:shrink-0">
         {hasLabel && (
           <Row id="prop-label" label="برچسب" error={errors.label}>
             <Input id="prop-label" maxLength={150} value={field.label ?? ""} onChange={(e) => onChange((f) => ({ ...f, label: e.target.value }), k("label"))} />
@@ -262,7 +265,7 @@ function FieldProperties({ definition, field, group, columns, spec, errors, read
         {spec.supports_default && <DefaultEditor field={field} error={errors.default} onChange={(v) => onChange((f) => withDefault(f, v), k("default"))} />}
       </FieldGroup>
       {spec.props.length > 0 && <Separator />}
-      <FieldGroup className="gap-3">
+      <FieldGroup className="gap-3 [container-type:normal] [&>*]:shrink-0">
         {spec.props
           .filter((p) => p.kind !== "columns" && (DEPENDS[p.name]?.(field.props ?? {}) ?? true))
           .map((p) =>

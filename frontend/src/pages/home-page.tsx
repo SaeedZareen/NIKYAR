@@ -1,18 +1,19 @@
 import { Link } from "react-router"
 import { ArrowLeft } from "lucide-react"
 import { useAuth } from "@/app/auth"
-import { visibleNavigation } from "@/app/navigation"
+import { quickAccess } from "@/app/navigation"
 import { PageHeader } from "@/components/layout/page-header"
 import { Section } from "@/components/layout/section"
 import { pendingTotal, useTaskCounts } from "@/app/workflow"
 import { HrDashboardCard } from "@/pages/hr/dashboard-card"
-import { formatDate, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 
 /** پیشخوان: خوشامد، سمت‌های فعلی کاربر و دسترسی سریع به بخش‌های مجاز. */
 export default function HomePage() {
   const { user, can } = useAuth()
   if (!user) return null
-  const sections = visibleNavigation(user, can).flatMap((g) => g.items.filter((i) => i.url !== "/"))
+  const sections = quickAccess(user, can)
 
   return (
     <>
@@ -48,7 +49,7 @@ export default function HomePage() {
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-muted-foreground">هنوز بخشی برای شما فعال نشده است؛ با راهبر سامانه تماس بگیرید.</p>
+            <p className="text-xs text-muted-foreground">هنوز بخشی برای شما فعال نشده است؛ با مدیر سامانه تماس بگیرید.</p>
           )}
         </Section>
       </div>

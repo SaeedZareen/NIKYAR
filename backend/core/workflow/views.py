@@ -749,7 +749,7 @@ class CompleteTaskSerializer(serializers.Serializer):
 class TaskViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """
     کارتابل: ?box=mine (منتظر من)، group (گروهی)، delegated (جانشینی)، done (انجام‌شده).
-    هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر کل دیدنی است.
+    هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر سامانه دیدنی است.
     """
 
     permission_classes = [HasPerm]

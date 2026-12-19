@@ -1,4 +1,4 @@
-import { toJalaliString } from "@/lib/format"
+import { toJalaliString } from "@/lib/jalali"
 
 // تعریف فرم فرم‌ساز (هم‌ارز backend/core/forms/engine.py) و تبدیل میان داده‌ی ذخیره‌شده و حالت ورودی‌ها.
 

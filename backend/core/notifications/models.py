@@ -14,12 +14,37 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
-        indexes = [models.Index(fields=["user", "read_at"])]
+        indexes = [models.Index(fields=["user", "read_at"]), models.Index(fields=["read_at"], name="notification_read_idx")]
         verbose_name = "اعلان"
         verbose_name_plural = "اعلان‌ها"
 
     def __str__(self):
         return self.text[:60]
+
+
+class NotificationOutbox(models.Model):
+    """
+    اعلان در راه (outbox): هم‌زمان با تغییر اصلی در همان تراکنش نوشته می‌شود تا مرگ فرایند میان
+    commit و ساخت اعلان، آن را گم نکند. ساخت اعلان و ارسال‌ها یک‌بار و در یک تراکنش انجام و ردیف پاک می‌شود.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    kind = models.CharField("نوع", max_length=60)
+    text = models.CharField("متن", max_length=500)
+    url = models.CharField("پیوند", max_length=300, blank=True)
+    channels = models.JSONField("کانال‌ها", default=list)
+    pattern = models.CharField("کد الگوی پیامک", max_length=100, blank=True)
+    values = models.JSONField("متغیرهای الگو", default=list, blank=True)
+    email_extra = models.TextField("متن افزوده‌ی ایمیل", blank=True)
+    created_at = models.DateTimeField("زمان", auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "اعلان در راه"
+        verbose_name_plural = "اعلان‌های در راه"
+
+    def __str__(self):
+        return f"{self.kind} → {self.user_id}"
 
 
 class NotificationTemplate(models.Model):

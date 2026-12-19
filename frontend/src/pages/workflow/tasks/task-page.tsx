@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Discussion } from "./discussion"
 import { History } from "./history"
 import { ErrorSummary } from "@/components/form/error-summary"
+import { UnsavedChangesGuard } from "@/components/form/unsaved-changes-guard"
 import { StaticField } from "@/components/form/form-field"
 import { FormGrid } from "@/components/form/form-grid"
 import { applyServerErrors } from "@/components/form/server-errors"
@@ -27,7 +28,8 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { ApiError, api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, formatNumber, toFaDigits } from "@/lib/format"
+import { formatNumber, toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type Task = Schemas["TaskDetail"]
 type Decision = Task["detail"]["decisions"][number]
@@ -52,6 +54,15 @@ export default function TaskPage() {
 
 function TaskView({ task }: { task: Task }) {
   const navigate = useNavigate()
+  // گارد خروج یادداشت تصمیم و پیام گفت‌وگو (بسته‌ی اصلاحی ۱۷): هر دو در یک ref جمع می‌شوند.
+  const unsaved = React.useRef(false)
+  const unsavedParts = React.useRef({ note: false, message: false })
+  const setUnsaved = React.useCallback((part: "note" | "message", dirty: boolean) => {
+    unsavedParts.current[part] = dirty
+    unsaved.current = unsavedParts.current.note || unsavedParts.current.message
+  }, [])
+  const onNoteDirty = React.useCallback((dirty: boolean) => setUnsaved("note", dirty), [setUnsaved])
+  const onMessageDirty = React.useCallback((dirty: boolean) => setUnsaved("message", dirty), [setUnsaved])
   const qc = useQueryClient()
   const { detail } = task
   const definition = detail.definition as FormDefinition
@@ -97,6 +108,7 @@ function TaskView({ task }: { task: Task }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <UnsavedChangesGuard when={unsaved} />
       <PageHeader
         title={task.title}
         breadcrumbs={[{ label: "کارتابل", to: "/tasks" }]}
@@ -156,7 +168,7 @@ function TaskView({ task }: { task: Task }) {
       </Section>
       {detail.completion === "all" && <Votes votes={detail.votes} />}
       {detail.can_act ? (
-        <ActForm task={task} definition={definition} onDone={() => navigate("/tasks")} />
+        <ActForm task={task} definition={definition} onDirtyChange={onNoteDirty} onDone={() => { setUnsaved("note", false); navigate("/tasks") }} />
       ) : (
         <>
           <FormSummary definition={definition} data={detail.data} title={request.process_title} submitted />
@@ -173,14 +185,14 @@ function TaskView({ task }: { task: Task }) {
           )}
         </>
       )}
-      <Discussion requestId={request.id} />
+      <Discussion requestId={request.id} onDirtyChange={onMessageDirty} />
       <History rows={detail.history} />
     </div>
   )
 }
 
 /** فرم مرحله و دکمه‌های تصمیم: اعتبارسنجی فرم، سپس پنجره‌ی تأیید تصمیم. */
-function ActForm({ task, definition, onDone }: { task: Task; definition: FormDefinition; onDone: () => void }) {
+function ActForm({ task, definition, onDone, onDirtyChange }: { task: Task; definition: FormDefinition; onDone: () => void; onDirtyChange: (dirty: boolean) => void }) {
   const qc = useQueryClient()
   const { user } = useAuth()
   const me = React.useMemo(() => (user ? { id: user.id, unitId: user.assignment?.unit_id } : undefined), [user])
@@ -200,6 +212,10 @@ function ActForm({ task, definition, onDone }: { task: Task; definition: FormDef
     values: FormValues
   } | null>(null)
   const commentId = React.useId()
+  const formDirty = form.formState.isDirty
+  React.useEffect(() => {
+    onDirtyChange(comment.trim().length > 0 || formDirty)
+  }, [comment, formDirty, onDirtyChange])
 
   const complete = useMutation({
     mutationFn: ({ decision, values }: { decision: Decision; values: FormValues }) =>

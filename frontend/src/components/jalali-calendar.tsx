@@ -5,7 +5,7 @@ import { AvanCalendar, type AvanCalendarProps } from "@avan-persian/react/client
 import { getYear } from "date-fns-jalali"
 import "@avan-persian/react/client.css"
 import { toJsWeekday, useWorkCalendar } from "@/app/work-calendar"
-import { toJalaliString } from "@/lib/format"
+import { toJalaliString } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 
 export type JalaliCalendarProps = Omit<AvanCalendarProps, "locale" | "dir" | "holidays" | "weekendDays">

@@ -9,14 +9,20 @@
     nikyar_numbering = [NumberingSpec(code="leave", title="درخواست مرخصی", default_pattern="{year}/مرخصی/{seq:5}")]
     nikyar_workflow_actions = [WorkflowAction(code="set_field", title="تنظیم مقدار یک فیلد", check=..., run=...)]
     nikyar_record_sources = [RecordSource(code="form", title="ثبت‌های فرم", provider="core.forms.records.FormRecords")]
-    nikyar_profile_values = [ProfileValue(code="national_code", title="کد ملی", types=frozenset({"national_code"}), resolve="modules.hr.profile.national_code")]
-    nikyar_session_flags = {"hr_viewer": "modules.hr.access.is_viewer"}
-    nikyar_role_slots = [RoleSlot(code="hr.hr", title="کارشناس منابع انسانی", resolve="modules.hr.roles.hr_role")]
-    nikyar_ready_processes = [ReadyProcess(code="hr-leave", title="مرخصی روزانه", group="مرخصی و تردد", build="modules.hr.ready.leave")]
+    nikyar_profile_values = [ProfileValue(code="national_code", title="کد ملی", types=frozenset({"national_code"}), resolve="modules.warehouse.profile.national_code")]
+    nikyar_session_flags = {"warehouse_viewer": "modules.warehouse.access.is_viewer"}
+    nikyar_role_slots = [RoleSlot(code="warehouse.keeper", title="انباردار", resolve="modules.warehouse.roles.keeper_role")]
+    nikyar_ready_processes = [ReadyProcess(code="warehouse-issue", title="حواله‌ی انبار", group="انبار", build="modules.warehouse.ready.issue")]
     nikyar_ready_roles = [ReadyRole(name="کارمند", description="...", permissions=[])]
-    nikyar_user_linkers = ["modules.hr.linking.link_user"]  # اتصال حساب تازه به رکورد ماژول (پرونده‌ی پرسنلی)
+    nikyar_user_linkers = ["modules.warehouse.linking.link_user"]  # اتصال حساب تازه به رکورد ماژول
+    nikyar_file_owners = [FileOwnerSpec(owner_type="warehouse_item_extra", model="warehouse.Item", json_field="extra",
+                                        custom_fields_code="warehouse-item", can_access="modules.warehouse.file_access.can_access")]
+    nikyar_enum_overrides = {"ItemStatusEnum": "modules.warehouse.models.Item.Status"}
+    nikyar_api_prefix = "warehouse"  # اختیاری؛ پیش‌فرض برچسب برنامه است
 
-فهرست کامل مجوزها از همین‌جا ساخته می‌شود و نقش‌ها فقط مجوزهای ثبت‌شده را می‌پذیرند.
+فهرست کامل مجوزها از همین‌جا ساخته می‌شود و نقش‌ها فقط مجوزهای ثبت‌شده را می‌پذیرند. قرارداد در
+راه‌اندازی با system check سنجیده می‌شود (core/kernel/checks.py): کد تکراری، مجوز ناشناخته،
+ارجاع رشته‌ای خراب و عمل نگاشت‌نشده‌ی نما خطای راه‌اندازی است، نه رفتار زمان اجرا.
 """
 
 from collections.abc import Callable
@@ -225,6 +231,26 @@ class ReadyProcess:
 
 
 @dataclass(frozen=True)
+class FileOwnerSpec:
+    """
+    رکورد ماژول که فایل نگه می‌دارد؛ نقطه‌ی اتصال مرز هسته/ماژول در دسترسی فایل (بسته‌ی ۱۶).
+
+    owner_type نام نوع صاحب در جدول ارجاع فایل است و پس از انتشار نباید عوض شود. model برچسب
+    مدل («warehouse.Item») و json_field فیلد JSON همان رکورد است که مقدار فیلدهای دلخواه
+    (custom_fields_code) در آن نگه داشته می‌شود؛ ارجاع واقعی فایل‌های آن با همان تعریف فرم
+    سنجیده و در FileReference هم‌سان می‌شود، بی آن‌که هسته ماژول را import کند.
+    can_access مسیر تابع (user, stored_file) -> bool خود ماژول است و برای همه‌ی فایل‌های
+    رکوردهایش (کلید خارجی و اطلاعات تکمیلی) تصمیم می‌گیرد؛ ماژول خارج از لایسنس صدا زده نمی‌شود.
+    """
+
+    owner_type: str
+    model: str
+    json_field: str = ""
+    custom_fields_code: str = ""
+    can_access: str = ""
+
+
+@dataclass(frozen=True)
 class PermissionGroup:
     app_label: str
     title: str
@@ -342,3 +368,27 @@ def user_linkers() -> list[tuple[str, str | None]]:
         module = getattr(config, "nikyar_module", None)
         result.extend((path, module.code if module else None) for path in getattr(config, "nikyar_user_linkers", []))
     return result
+
+
+def file_owners() -> list[FileOwnerSpec]:
+    """صاحب‌های فایل اعلام‌شده‌ی برنامه‌ها؛ هسته ارجاع و دسترسی فایل ماژول را از همین‌جا می‌خواند."""
+    return [spec for config in apps.get_app_configs() for spec in getattr(config, "nikyar_file_owners", [])]
+
+
+def file_access_checkers() -> list[tuple[str, str | None]]:
+    """
+    (مسیر تابع دسترسی فایل، کد ماژول اعلام‌کننده یا None برای هسته)؛ تابع (user, stored_file) -> bool.
+    از can_access صاحب‌های فایل و اعلام مستقیم nikyar_file_access ساخته می‌شود.
+    """
+    result = []
+    for config in apps.get_app_configs():
+        module = getattr(config, "nikyar_module", None)
+        code = module.code if module else None
+        result.extend((spec.can_access, code) for spec in getattr(config, "nikyar_file_owners", []) if spec.can_access)
+        result.extend((path, code) for path in getattr(config, "nikyar_file_access", []))
+    return result
+
+
+def enum_overrides() -> dict[str, str]:
+    """نام enum سند API ← مسیر انتخاب‌های مدل؛ هر ماژول enum خودش را اعلام می‌کند، نه تنظیمات هسته."""
+    return {name: path for config in apps.get_app_configs() for name, path in getattr(config, "nikyar_enum_overrides", {}).items()}

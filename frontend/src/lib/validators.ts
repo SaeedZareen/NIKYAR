@@ -1,7 +1,7 @@
 // اعتبارسنجی شناسه‌های ایرانی و طرح‌های zod با پیام فارسی.
 // ورودی‌ها پیش از بررسی یکسان‌سازی می‌شوند (ارقام فارسی/عربی، فاصله و خط تیره).
 import { z } from "zod"
-import { onlyDigits, parseJalali, toEnDigits } from "@/lib/format"
+import { isValidJalaliDate, onlyDigits, toEnDigits } from "@/lib/format"
 
 /** کد ملی ده‌رقمی با رقم کنترل (پیمانه‌ی ۱۱). */
 export function isValidNationalId(value: string): boolean {
@@ -110,7 +110,7 @@ export const schemas = {
     .refine(isValidPhone, "تلفن را با پیش‌شماره‌ی شهر وارد کنید (۱۱ رقم، مثل ۰۲۱۸۸۰۰۰۰۰۰)."),
   email: z.email("نشانی ایمیل معتبر نیست."),
   /** تاریخ شمسی «1405/08/14»؛ رشته‌ی خالی یعنی واردنشده (الزامی بودن را با required جدا بسنجید). */
-  jalaliDate: z.string().refine((v) => v === "" || parseJalali(v) !== undefined, "تاریخ معتبر نیست؛ به شکل ۱۴۰۵/۰۸/۱۴ وارد کنید."),
+  jalaliDate: z.string().refine((v) => v === "" || isValidJalaliDate(v), "تاریخ معتبر نیست؛ به شکل ۱۴۰۵/۰۸/۱۴ وارد کنید."),
   /** متن الزامی با پیام «تکمیل «برچسب» الزامی است.» */
   required: (label: string) => z.string().trim().min(1, `تکمیل «${label}» الزامی است.`),
 }

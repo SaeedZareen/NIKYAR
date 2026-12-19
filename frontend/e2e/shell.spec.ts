@@ -56,6 +56,7 @@ test.describe("پوسته‌ی برنامه", () => {
     await expect(page.locator("html")).toHaveClass(/dark/)
     await page.reload()
     await expect(page.locator("html")).toHaveClass(/dark/)
+    await expect(page.getByRole("heading", { level: 1, name: "اجزای پایه" })).toBeVisible()
     await expectAccessible(page)
   })
 
@@ -93,4 +94,67 @@ test.describe("دسترس‌پذیری", () => {
       await expectAccessible(page)
     })
   }
+})
+
+test.describe("بسته‌ی اصلاحی ۱۷ — رابط", () => {
+  test("یک main یگانه و پیشخوان تکرار منو نیست", async ({ page }) => {
+    await page.goto("/")
+    await expect(page.getByRole("heading", { level: 1, name: "پیشخوان" })).toBeVisible()
+    await expect(page.locator("main")).toHaveCount(1)
+    const quick = page.getByRole("region", { name: "دسترسی سریع" })
+    const tiles = quick.getByRole("link")
+    expect(await tiles.count()).toBeLessThanOrEqual(9)
+    await expect(quick.getByRole("link", { name: "کارتابل" })).toBeVisible()
+    await expect(quick.getByRole("link", { name: "جدول داده" })).toHaveCount(0)
+    await expectAccessible(page)
+  })
+
+  test("زبانه‌ها بستن بقیه دارند", async ({ page }) => {
+    test.skip(isMobile(page), "زبانه‌ها روی موبایل نمایش داده نمی‌شوند")
+    await page.goto("/")
+    await page.getByRole("link", { name: "فرم‌ها", exact: true }).first().click()
+    await expect(page.getByRole("heading", { level: 1, name: "فرم‌ها" })).toBeVisible()
+    await page.getByRole("link", { name: "اعلان‌ها", exact: true }).first().click()
+    await expect(page.getByRole("heading", { level: 1, name: "اعلان‌ها" })).toBeVisible()
+    const tabs = page.getByRole("navigation", { name: "صفحه‌های باز" })
+    await tabs.getByRole("button", { name: "بستن بقیه‌ی زبانه‌ها" }).click()
+    await expect(tabs.getByRole("button", { name: "اعلان‌ها", exact: true })).toBeVisible()
+    await expect(tabs.getByRole("button", { name: "فرم‌ها", exact: true })).toHaveCount(0)
+  })
+
+  test("دکمه‌ی پیش‌فرض روی موبایل دست‌کم ۴۰px ارتفاع دارد", async ({ page }) => {
+    test.skip(!isMobile(page), "فقط موبایل")
+    await page.goto("/ui-kit/components")
+    const button = page.getByRole("button", { name: "انصراف", exact: true }).first()
+    await expect(button).toBeVisible()
+    const box = await button.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(40)
+  })
+
+  test("قطع API پیام قطع ارتباط با تلاش دوباره می‌دهد، نه صفحه‌ی ورود", async ({ page }) => {
+    await page.route("**/api/**", (route) => route.abort())
+    await page.goto("/tasks")
+    await expect(page.getByRole("heading", { level: 1, name: "ارتباط با سرور قطع است" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "تلاش دوباره" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "ورود به سامانه" })).toHaveCount(0)
+    await page.unroute("**/api/**")
+    await page.getByRole("button", { name: "تلاش دوباره" }).click()
+    await expect(page.getByRole("heading", { level: 1, name: "کارتابل" })).toBeVisible()
+  })
+
+  test("تنظیمات روی موبایل انتخابگر فشرده‌ی بخش دارد", async ({ page }) => {
+    test.skip(!isMobile(page), "فقط موبایل")
+    await page.goto("/admin/settings")
+    const select = page.getByRole("combobox", { name: "بخش‌های تنظیمات" })
+    await expect(select).toBeVisible()
+    await select.selectOption({ label: "سامانه و امنیت" })
+    await expect(page).toHaveURL(/section=system/)
+    await expect(page.getByRole("region", { name: "سامانه و امنیت" })).toBeVisible()
+  })
+
+  test("مدیر سامانه در بخش بی‌مورد پیام «از خودتان بخواهید» نمی‌بیند", async ({ page }) => {
+    await page.goto("/hr/me")
+    await expect(page.getByText("از مدیر سامانه بخواهید")).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: /پرونده‌ی پرسنلی برای شما ثبت نشده|موردی برای نمایش نیست/ })).toBeVisible()
+  })
 })

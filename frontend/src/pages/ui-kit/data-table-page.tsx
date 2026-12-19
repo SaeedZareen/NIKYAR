@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/layout/page-header"
 import { StatusBadge, type StatusTone } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
-import { formatDate, formatMoney, toFaDigits } from "@/lib/format"
+import { formatMoney, toFaDigits } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 import { employees, STATUS_LABELS, TYPE_LABELS, UNIT_NAMES, type Employee, type EmploymentStatus } from "./sample-data"
 
 const STATUS_TONE: Record<EmploymentStatus, StatusTone> = { active: "success", leave: "warning", terminated: "neutral" }
@@ -100,7 +101,7 @@ export default function DataTablePage() {
     <>
       <PageHeader
         title="جدول داده"
-        description="جست‌وجو، فیلتر چندانتخابی، مرتب‌سازی چندستونه (Shift)، انتخاب بازه‌ای، سنجاق و تغییر عرض ستون، خروجی اکسل و نمای موبایل"
+        description="جست‌وجو، فیلتر چندانتخابی، مرتب‌سازی چندستونه (Shift)، انتخاب بازه‌ای، سنجاق و تغییر عرض ستون، خروجی CSV و نمای موبایل"
         breadcrumbs={[{ label: "کیت رابط کاربری" }]}
         actions={
           <Button onClick={() => toast.info("ثبت پرونده در فاز پرونده‌ی پرسنلی فعال می‌شود.")}>

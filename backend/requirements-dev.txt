@@ -1,5 +1,5 @@
-# وابستگی‌های توسعه و آزمون
--r requirements.txt
-pytest>=8
-pytest-django>=4.9
-ruff>=0.15
+# وابستگی‌های توسعه و آزمون — نسخه‌ی دقیق تا نصب تازه‌ی CI بی تغییر کد قرمز نشود.
+-r requirements-lock.txt
+pytest==9.2.0
+pytest-django==4.14.0
+ruff==0.17.7

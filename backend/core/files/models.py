@@ -40,3 +40,25 @@ class StoredFile(models.Model):
         result = super().delete(*args, **kwargs)
         storage.delete(path)
         return result
+
+
+class FileReference(models.Model):
+    """
+    ارجاع واقعی یک رکورد به فایل ذخیره‌شده (بسته‌ی اصلاحی ۱۵): فیلد فایل‌دار داده‌ی ثبت/درخواست،
+    فایل تعریف فرم، اطلاعات تکمیلی پرونده، فیلد فایل تنظیمات و کلیدهای خارجی به فایل.
+    هنگام ذخیره‌ی رکورد صاحب ارجاع هم‌سان می‌شود (references.py) تا آزادسازی فایل با یک
+    پرس‌وجوی ایندکس‌دار سنجیده شود، نه پویش متن همه‌ی JSONها. تایپ شناسه در متن ارجاع نیست.
+    """
+
+    file = models.ForeignKey(StoredFile, verbose_name="فایل", on_delete=models.CASCADE, related_name="references")
+    owner_type = models.CharField("نوع رکورد صاحب", max_length=80)
+    owner_id = models.CharField("شناسه‌ی رکورد صاحب", max_length=80)
+
+    class Meta:
+        verbose_name = "ارجاع فایل"
+        verbose_name_plural = "ارجاع‌های فایل"
+        constraints = [models.UniqueConstraint(fields=["file", "owner_type", "owner_id"], name="file_reference_unique")]
+        indexes = [models.Index(fields=["owner_type", "owner_id"], name="file_ref_owner_idx")]
+
+    def __str__(self):
+        return f"{self.owner_type}:{self.owner_id} → {self.file_id}"

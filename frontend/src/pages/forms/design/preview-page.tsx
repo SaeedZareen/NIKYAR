@@ -16,7 +16,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { RichTextView } from "@/components/rich-text"
 import { Button } from "@/components/ui/button"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { confirmationHtml } from "../confirmation-text"
 
 /**

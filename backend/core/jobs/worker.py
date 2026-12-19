@@ -21,7 +21,12 @@ def loop(stop: threading.Event) -> None:
             # اتصال‌های قدیمی یا قطع‌شده‌ی پایگاه داده در رشته‌ی بلندمدت بسته می‌شوند.
             close_old_connections()
             service.work_once()
-        except Exception:  # اجراکننده هرگز نباید بایستد؛ خطای هر کار جداگانه ثبت می‌شود.
+        except KeyboardInterrupt:
+            # توقف واقعی فقط از رشته‌ی اصلی است (Ctrl+C در run_worker)؛ در رشته‌ی پس‌زمینه خطای یک کار است.
+            if threading.current_thread() is threading.main_thread():
+                raise
+            log.exception("Worker cycle failed")
+        except BaseException:  # اجراکننده هرگز نباید بایستد؛ SystemExit یک کار هم حلقه را نمی‌کشد.
             log.exception("Worker cycle failed")
         stop.wait(INTERVAL_SECONDS)
 

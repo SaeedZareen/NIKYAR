@@ -14,12 +14,12 @@ import { SearchPicker } from "@/components/search-picker"
 import { UserPicker } from "@/components/user-picker"
 import { Input } from "@/components/ui/input"
 import { api, unwrap } from "@/lib/api/client"
-import { formatDate, toJalaliString } from "@/lib/format"
+import { formatDate, toJalaliString } from "@/lib/jalali"
 import { schemas } from "@/lib/validators"
 
 const picked = z.object({ id: z.number(), name: z.string() }).nullable()
 
-/** جانشین تازه؛ با choosePrincipal (راهبر سامانه) برای هر کاربری، وگرنه برای خود کاربر. */
+/** جانشین تازه؛ با choosePrincipal (مدیر سامانه) برای هر کاربری، وگرنه برای خود کاربر. */
 export function DelegationSheet({ choosePrincipal, open, onOpenChange }: { choosePrincipal?: boolean; open: boolean; onOpenChange: (open: boolean) => void }) {
   const qc = useQueryClient()
   const schema = z.object({

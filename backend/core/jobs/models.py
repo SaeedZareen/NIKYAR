@@ -19,6 +19,9 @@ class Job(models.Model):
     created_at = models.DateTimeField("ایجاد", auto_now_add=True)
     started_at = models.DateTimeField("شروع", null=True, blank=True)
     finished_at = models.DateTimeField("پایان", null=True, blank=True)
+    # lease اجراکننده: تا وقتی زنده است هیچ اجراکننده‌ی دیگری کار را برنمی‌دارد؛ ضربان هنگام اجرا تمدیدش می‌کند.
+    lease_owner = models.CharField("اجراکننده", max_length=64, blank=True)
+    lease_expires_at = models.DateTimeField("پایان lease", null=True, blank=True)
     result = models.CharField("نتیجه", max_length=500, blank=True)
     error = models.TextField("خطا", blank=True)
     # کسی که کار را دستی اجرا کرده؛ خالی یعنی زمان‌بند
@@ -26,6 +29,7 @@ class Job(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["status", "run_after", "id"], name="job_claim_idx")]
         verbose_name = "کار سامانه"
         verbose_name_plural = "کارهای سامانه"
 

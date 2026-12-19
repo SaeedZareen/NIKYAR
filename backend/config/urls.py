@@ -1,8 +1,10 @@
 import base64
 import hashlib
+import importlib.util
 import re
 from functools import lru_cache
 
+from django.apps import apps as django_apps
 from django.conf import settings
 from django.http import FileResponse, Http404, JsonResponse
 from django.urls import include, path, re_path
@@ -109,6 +111,22 @@ def spa(request, path=""):
     return response
 
 
+def module_api_patterns():
+    """
+    نشانی API هر ماژول کشف‌شده (بسته‌ی ۱۶): ماژول urls.py خودش را می‌آورد و پیشوندش
+    nikyar_api_prefix روی AppConfig یا برچسب برنامه است؛ افزودن ماژول ویرایش این فایل نمی‌خواهد.
+    """
+    patterns = []
+    for config in django_apps.get_app_configs():
+        if not getattr(config, "nikyar_module", None):
+            continue
+        if importlib.util.find_spec(f"{config.name}.urls") is None:
+            continue
+        prefix = str(getattr(config, "nikyar_api_prefix", "") or config.label).strip("/")
+        patterns.append(path(f"{prefix}/", include(f"{config.name}.urls")))
+    return patterns
+
+
 api = [
     path("health/", health, name="health"),
     path("https/ca/", https_ca, name="https-ca"),
@@ -130,7 +148,7 @@ api = [
     path("license/", include("core.licensing.urls")),
     path("forms/", include("core.forms.urls")),
     path("workflow/", include("core.workflow.urls")),
-    path("hr/", include("modules.hr.urls")),
+    *module_api_patterns(),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
 ]
@@ -146,7 +164,7 @@ def handler404(request, exception=None):
 def handler500(request):
     """استثنای پیش‌بینی‌نشده بیرون از نماهای DRF هم زیر /api/ JSON فارسی می‌گیرد؛ جزئیات فنی فقط در لاگ است."""
     return JsonResponse(
-        error_body("خطایی در سامانه رخ داد؛ کمی بعد دوباره تلاش کنید و اگر ماند به راهبر سامانه بگویید.", "server_error"),
+        error_body("خطایی در سامانه رخ داد؛ کمی بعد دوباره تلاش کنید و اگر ماند به مدیر سامانه بگویید.", "server_error"),
         status=500,
         json_dumps_params={"ensure_ascii": False},
     )

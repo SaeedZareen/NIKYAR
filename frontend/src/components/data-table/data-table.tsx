@@ -173,8 +173,8 @@ function Toolbar<TData extends RowData>({ table, view, searchPlaceholder, toolba
         {exportFileName && (
           <Button variant="outline" onClick={() => exportTableToCsv(table, exportFileName)}>
             <Download aria-hidden />
-            <span className="hidden lg:inline">خروجی اکسل</span>
-            <span className="sr-only lg:hidden">خروجی اکسل</span>
+            <span className="hidden lg:inline">خروجی CSV</span>
+            <span className="sr-only lg:hidden">خروجی CSV</span>
           </Button>
         )}
         <DataTableViewOptions table={table} view={view} />

@@ -1,7 +1,7 @@
 // قاعده‌های فرم در مرورگر: همان عبارت‌های JsonLogic و همان عملگرهای ویژه‌ی سرور (backend/core/forms/rules.py)،
 // تا نمایش، الزام، فقط‌خواندنی و محاسبه هنگام پر کردن زنده باشد. نمونه‌های مشترک shared/vectors/form-rules.json.
 import jsonLogic, { type RulesLogic } from "json-logic-js"
-import { parseJalali, toJalaliString } from "@/lib/format"
+import { parseJalali, toJalaliString } from "@/lib/jalali"
 import type { FieldDef, FormDefinition } from "./definition"
 
 type Logic = unknown

@@ -4,12 +4,12 @@ import { useLocation, useNavigate } from "react-router"
 import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-type Tab = { key: string; path: string; title: string }
+import { closeOtherTabs, upsertTab, type PageTab as Tab } from "./page-tabs-logic"
+
 type Ctx = { setTitle: (title: string) => void }
 
 // نسخه در کلید: زبانه‌های ذخیره‌شده با ساختار قدیمی نادیده گرفته می‌شوند.
 const STORAGE_KEY = "nikyar:tabs:v2"
-const MAX_TABS = 12
 const APP_NAME = "نیک‌یار"
 const TabsContext = React.createContext<Ctx | null>(null)
 
@@ -20,18 +20,6 @@ function load(): Tab[] {
   } catch {
     return []
   }
-}
-
-/** زبانه را با عنوان صفحه می‌سازد یا به‌روز می‌کند؛ بدون تغییر، همان آرایه برمی‌گردد. */
-function upsert(tabs: Tab[], key: string, path: string, title: string): Tab[] {
-  const i = tabs.findIndex((t) => t.key === key)
-  if (i < 0) {
-    const next = [...tabs, { key, path, title }]
-    return next.length > MAX_TABS ? next.slice(1) : next
-  }
-  const t = tabs[i]
-  if (t.path === path && t.title === title) return tabs
-  return tabs.map((x, j) => (j === i ? { ...x, path, title } : x))
 }
 
 export function PageTabsProvider({ children }: { children: React.ReactNode }) {
@@ -52,7 +40,7 @@ export function PageTabsProvider({ children }: { children: React.ReactNode }) {
       // پارامترهای نشانی (فیلترها) داخل همان زبانه می‌مانند، چون setTitle با تغییرشان دوباره اجرا می‌شود.
       setTitle: (title) => {
         document.title = `${title} · ${APP_NAME}`
-        setTabs((prev) => upsert(prev, pathname, pathname + search, title))
+        setTabs((prev) => upsertTab(prev, pathname, pathname + search, title))
       },
     }),
     [pathname, search]
@@ -60,7 +48,7 @@ export function PageTabsProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <TabsContext.Provider value={ctx}>
-      <TabStrip tabs={tabs} active={pathname} onClose={(key) => setTabs((prev) => prev.filter((t) => t.key !== key))} />
+      <TabStrip tabs={tabs} active={pathname} onClose={(key) => setTabs((prev) => prev.filter((t) => t.key !== key))} onCloseOthers={() => setTabs((prev) => closeOtherTabs(prev, pathname))} />
       {children}
     </TabsContext.Provider>
   )
@@ -74,7 +62,7 @@ export function usePageTitle(title: string) {
   }, [ctx, title])
 }
 
-function TabStrip({ tabs, active, onClose }: { tabs: Tab[]; active: string; onClose: (key: string) => void }) {
+function TabStrip({ tabs, active, onClose, onCloseOthers }: { tabs: Tab[]; active: string; onClose: (key: string) => void; onCloseOthers: () => void }) {
   const navigate = useNavigate()
   const nav = React.useRef<HTMLElement>(null)
 
@@ -131,6 +119,15 @@ function TabStrip({ tabs, active, onClose }: { tabs: Tab[]; active: string; onCl
           </div>
         )
       })}
+      {tabs.length > 1 && (
+        <button
+          type="button"
+          onClick={onCloseOthers}
+          className="mb-1 ms-1 shrink-0 rounded-md px-2 py-1 text-2xs text-muted-foreground outline-none hover:bg-background/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          بستن بقیه‌ی زبانه‌ها
+        </button>
+      )}
       </nav>
       <ScrollButton strip={nav} direction="end" count={tabs.length} />
     </div>

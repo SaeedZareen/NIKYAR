@@ -2,7 +2,8 @@ import { Link } from "react-router"
 import { ShieldAlert } from "lucide-react"
 import { useAuth } from "@/app/auth"
 import { useLicense } from "@/app/license"
-import { formatDate, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 
 /**
@@ -36,7 +37,7 @@ export function LicenseBanner() {
           {license.expired ? "بارگذاری لایسنس تازه" : "ماژول‌ها و لایسنس"}
         </Link>
       ) : (
-        <span className="text-2xs">برای تمدید با راهبر سامانه تماس بگیرید.</span>
+        <span className="text-2xs">برای تمدید با مدیر سامانه تماس بگیرید.</span>
       )}
     </div>
   )

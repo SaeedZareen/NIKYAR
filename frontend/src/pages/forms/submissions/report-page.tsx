@@ -10,7 +10,8 @@ import { useNames } from "@/components/form-renderer/value-text"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, formatNumber, toFaDigits } from "@/lib/format"
+import { formatNumber, toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { printUrl, submissionUrl } from "./links"
 
 type Submission = Schemas["FormSubmission"]
@@ -20,7 +21,7 @@ const EMPTY: Submission[] = []
 
 /** ستون‌های فیلد پس از این تعداد پنهان‌اند تا کاربر از «ستون‌ها» نمایانشان کند. */
 const VISIBLE_FIELDS = 6
-/** ثبت‌های نهایی یک فرم با ستون‌هایی از فیلدهای همان فرم؛ جست‌وجو، فیلتر و خروجی اکسل در مرورگر. */
+/** ثبت‌های نهایی یک فرم با ستون‌هایی از فیلدهای همان فرم؛ جست‌وجو، فیلتر و خروجی CSV در مرورگر. */
 export default function FormReportPage() {
   const formId = useParams().formId ?? ""
   const report = useQuery({ queryKey: ["forms", "report", formId], queryFn: () => unwrap(api.GET("/api/forms/{id}/report/", { params: { path: { id: formId } } })) })
@@ -90,7 +91,7 @@ function ReportTable({ report, error, onRetry, loading }: { report: Report | nul
       {report && (
         <PageHeader
           title={title}
-          description="ثبت‌های نهایی این فرم؛ ستون‌ها از فیلدهای آخرین نسخه‌ی منتشرشده‌اند. ستون‌های بیشتر را از «ستون‌ها» نمایان کنید؛ خروجی اکسل همان ستون‌های نمایان و ردیف‌های فیلترشده را دارد."
+          description="ثبت‌های نهایی این فرم؛ ستون‌ها از فیلدهای آخرین نسخه‌ی منتشرشده‌اند. ستون‌های بیشتر را از «ستون‌ها» نمایان کنید؛ خروجی CSV همان ستون‌های نمایان و ردیف‌های فیلترشده را دارد."
           meta={
             report.truncated
               ? `فقط ${formatNumber(rows.length)} ثبت تازه‌تر نمایش داده می‌شود.`

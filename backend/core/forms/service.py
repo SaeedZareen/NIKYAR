@@ -15,9 +15,9 @@ from core.notifications.service import notify
 from core.numbering import service as numbering
 from core.numbering.models import NumberSequence
 
-from . import acceptance, engine
+from . import acceptance, engine, unique_values
 from .fieldtypes import REGISTRY, Ctx, submitter_snapshot
-from .models import Form, FormVersion, Submission
+from .models import Form, FormVersion, Submission, SubmissionUniqueValue
 
 DESIGN = "forms.design"
 
@@ -170,9 +170,10 @@ def save_submission(*, user, data, submit: bool, form: Form | None = None, submi
             _check_editable(user, submission, submit)
         first_submit = submit and submission.status == Submission.Status.DRAFT
         if submit:
-            # قفل ردیف فرم: دو ثبت هم‌زمان از ظرفیت، سقف هر کاربر یا «مقدار یکتا» نمی‌گذرند؛
-            # چک یکتایی باید داخل همین قفل باشد وگرنه هر دو ثبت هم‌زمان مقدار تکراری را نمی‌بینند (بسته‌ی ۶-الف).
-            Form.objects.select_for_update().get(pk=form.pk)
+            # قفل ردیف فرم فقط وقتی لازم است (ظرفیت، سقف هر کاربر یا فیلد یکتا): دو ثبت هم‌زمان
+            # از این سقف‌ها نمی‌گذرند و چک یکتایی داخل همین قفل است (بسته‌ی ۶-الف و ۱۵).
+            if form.capacity is not None or form.per_user_limit or unique_values.unique_field_ids(definition):
+                Form.objects.select_for_update().get(pk=form.pk)
             _check_unique(form, submission, definition, cleaned)
         if first_submit:
             acceptance.check_submit(form, user)
@@ -239,17 +240,29 @@ def _check_editable(user, submission: Submission, submit: bool) -> None:
 
 
 def _check_unique(form: Form, submission: Submission | None, definition: dict, cleaned: dict) -> None:
-    """«مقدار یکتا»: همین مقدار در ثبت نهایی دیگری از همین فرم نیامده باشد."""
-    others = Submission.objects.filter(form=form, status=Submission.Status.SUBMITTED)
-    if submission is not None:
-        others = others.exclude(pk=submission.pk)
+    """«مقدار یکتا»: همین مقدار در ثبت نهایی دیگری از همین فرم نیامده باشد.
+
+    روی سایه‌ی ایندکس‌دار SubmissionUniqueValue با یک پرس‌وجو (بسته‌ی ۱۵)؛ نه پویش JSON ثبت‌ها.
+    """
+    wanted = {
+        f["id"]: (f["label"], unique_values.value_hash(cleaned[f["id"]])) for f in engine.value_fields(definition) if f.get("unique") and f["id"] in cleaned
+    }
+    if not wanted:
+        return
+    rows = SubmissionUniqueValue.objects.filter(form=form, field_id__in=list(wanted), value_hash__in=[digest for _, digest in wanted.values()])
+    if submission is not None and submission.pk:
+        rows = rows.exclude(submission_id=submission.pk)
+    taken = {(row.field_id, row.value_hash) for row in rows}
     errors = {
-        f["id"]: f"این «{f['label']}» پیش‌تر در ثبت دیگری از همین فرم آمده است."
-        for f in engine.value_fields(definition)
-        if f.get("unique") and f["id"] in cleaned and others.filter(**{f"data__{f['id']}": cleaned[f["id"]]}).exists()
+        field_id: f"این «{label}» پیش‌تر در ثبت دیگری از همین فرم آمده است." for field_id, (label, digest) in wanted.items() if (field_id, digest) in taken
     }
     if errors:
         raise BusinessError("فرم را بررسی کنید؛ برخی فیلدها ایراد دارند.", errors)
+
+
+def rebuild_unique_values() -> int:
+    """بازسازی سایه‌ی مقدارهای یکتا از داده‌ی موجود (پس از ورود گروهی داده)."""
+    return unique_values.rebuild()
 
 
 def check_signatures(definition: dict, user) -> None:
@@ -311,8 +324,9 @@ def system_submission(form: Form, user, values: dict, submission: Submission | N
             data = values
         definition = version.definition
         cleaned = engine.validate_data(definition, data, Ctx(user=user, previous=submission.data if submission else {}))
-        # همان قفل ردیف فرم مسیر کاربری، تا اقدام سیستمی با ثبت کاربری هم‌زمان race نداشته باشد (بسته‌ی ۶-الف)
-        Form.objects.select_for_update().get(pk=form.pk)
+        # همان قفل ردیف فرم مسیر کاربری وقتی فیلد یکتا هست، تا اقدام سیستمی با ثبت کاربری race نداشته باشد
+        if unique_values.unique_field_ids(definition):
+            Form.objects.select_for_update().get(pk=form.pk)
         _check_unique(form, submission, definition, cleaned)
         if submission is None:
             submission = Submission(form=form, version=version, created_by=user, status=Submission.Status.SUBMITTED, submitted_at=timezone.now())

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
-import { expectAccessible, isMobile } from "./helpers"
+import { expectAccessible, isMobile, setOwnPassword } from "./helpers"
 
 // امنیت ورود (6.5): گذرواژه‌ی موقت، دستگاه‌ها، قفل حساب و تنظیمات آن.
 async function adminApi(page: Page, method: string, url: string, body?: unknown) {
@@ -55,9 +55,11 @@ test("گذرواژه‌ی موقت: تعیین گذرواژه‌ی تازه پی
 test("دستگاه‌های من: خروج از دستگاه دیگر", async ({ page, browser }, info) => {
   const username = unique("dev", info)
   await page.goto("/")
-  const created = await adminApi(page, "POST", "/api/auth/users/", { username, first_name: "داوود", last_name: "دودستگاهی", gender: "male", must_change_password: false, password: "Two-Devices-1" })
+  const created = await adminApi(page, "POST", "/api/auth/users/", { username, first_name: "داوود", last_name: "دودستگاهی", gender: "male", password: "Two-Devices-1" })
   const first = await signIn(browser, page, username, "Two-Devices-1")
-  const second = await signIn(browser, page, username, "Two-Devices-1")
+  const ownPassword = await setOwnPassword(first.other, "Two-Devices-1")
+  await expect(first.other.getByText("خوش آمدید", { exact: false })).toBeVisible()
+  const second = await signIn(browser, page, username, ownPassword)
   await expect(second.other.getByText("خوش آمدید", { exact: false })).toBeVisible()
   await first.other.goto("/account?tab=devices")
   const devices = first.other.getByRole("region", { name: "دستگاه‌های من" })
@@ -75,7 +77,7 @@ test("دستگاه‌های من: خروج از دستگاه دیگر", async ({
 test("قفل حساب پس از تلاش‌های ناموفق و بازکردن آن در «کاربران»", async ({ page, browser }, info) => {
   const username = unique("lock", info)
   await page.goto("/")
-  const created = await adminApi(page, "POST", "/api/auth/users/", { username, first_name: "لیلا", last_name: `قفلی ${info.project.name}`, gender: "female", must_change_password: false, password: "Right-Pass-1" })
+  const created = await adminApi(page, "POST", "/api/auth/users/", { username, first_name: "لیلا", last_name: `قفلی ${info.project.name}`, gender: "female", password: "Right-Pass-1" })
   const { context, other } = await signIn(browser, page, username, "wrong-1")
   for (let i = 0; i < 4; i++) {
     await other.getByLabel("گذرواژه", { exact: true }).fill(`wrong-${i}`)
@@ -94,6 +96,7 @@ test("قفل حساب پس از تلاش‌های ناموفق و بازکردن
   await sheet.getByRole("button", { name: "بازکردن قفل" }).click()
   await expect(page.getByText("قفل حساب باز شد.")).toBeVisible()
   const again = await signIn(browser, page, username, "Right-Pass-1")
+  await setOwnPassword(again.other, "Right-Pass-1")
   await expect(again.other.getByText("خوش آمدید", { exact: false })).toBeVisible()
   await again.context.close()
   await retire(page, created)
@@ -112,7 +115,7 @@ test("تنظیمات امنیت ورود", async ({ page }) => {
 test("خروج پس از بی‌کاری با هشدار و «ادامه‌ی کار»", async ({ page, browser }, info) => {
   const username = unique("idle", info)
   await page.goto("/")
-  const created = await adminApi(page, "POST", "/api/auth/users/", { username, first_name: "ایرج", last_name: "بی‌کار", gender: "male", must_change_password: false, password: "Idle-Pass-123" })
+  const created = await adminApi(page, "POST", "/api/auth/users/", { username, first_name: "ایرج", last_name: "بی‌کار", gender: "male", password: "Idle-Pass-123" })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: page.viewportSize() ?? undefined })
   const other = await context.newPage()
   await other.clock.install()
@@ -120,6 +123,7 @@ test("خروج پس از بی‌کاری با هشدار و «ادامه‌ی ک
   await other.getByLabel("نام کاربری", { exact: true }).fill(username)
   await other.getByLabel("گذرواژه", { exact: true }).fill("Idle-Pass-123")
   await other.getByRole("button", { name: "ورود" }).click()
+  await setOwnPassword(other, "Idle-Pass-123")
   await expect(other.getByText("خوش آمدید", { exact: false })).toBeVisible()
   // پیش‌فرض ۳۰ دقیقه: یک دقیقه پیش از پایان هشدار
   await other.clock.fastForward("29:15")

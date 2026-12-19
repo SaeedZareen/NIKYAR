@@ -231,7 +231,7 @@ class TestBackup:
         assert Employee.objects.get(personnel_code__startswith="OLD-").extra == {"note": "json"}
         assert (settings.MEDIA_ROOT / "files" / "old.bin").read_bytes() == b"old-media"
         # migrationها به سر خط رسیده‌اند و ردیف تازه ساخته می‌شود
-        assert backup._applied_migrations()["accounts"][-1] == "0005_login_challenge"
+        assert backup._applied_migrations()["accounts"][-1] == "0006_login_challenge_index_and_file_refs"
         assert User.objects.create(username="new_after_old").pk > user_pk
 
     def test_restore_old_jsonl_unknown_model_or_field_is_clear_error(self, settings, tmp_path):

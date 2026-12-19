@@ -7,7 +7,7 @@ import { actionsColumn, columnHelper, DataTable, useDataTable, useTableView, typ
 import { StatusBadge } from "@/components/status-badge"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDate } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 import { DELEGATIONS_KEY } from "@/app/delegations"
 
 type Delegation = Schemas["Delegation"]
@@ -27,7 +27,7 @@ type Props = {
   onRetry: () => void
   /** ستون‌های اصیل و جانشین (در «حساب من» یکی از آن‌ها همیشه خود کاربر است). */
   show: { principal: boolean; delegate: boolean }
-  /** لغو مجاز است (اصیل یا راهبر سامانه). */
+  /** لغو مجاز است (اصیل یا مدیر سامانه). */
   canCancel: boolean
   empty: string
   /** فهرست کوتاه شخصی: بدون نوار ابزار و صفحه‌بندی. */

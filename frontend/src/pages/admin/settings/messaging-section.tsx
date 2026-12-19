@@ -19,7 +19,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, onlyDigits, toFaDigits } from "@/lib/format"
+import { onlyDigits, toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { schemas } from "@/lib/validators"
 import { SettingsForm, SettingsLoader, type SectionInfo } from "./settings-form"
 

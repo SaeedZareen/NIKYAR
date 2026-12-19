@@ -1,9 +1,9 @@
 # CI نیک‌یار — فعال از 2026-12-13 با تأیید سعید.
 # همه‌ی فرمان‌ها از README و package.json خود پروژه‌اند و در ممیزی A1 واقعاً
 # اجرا شده‌اند: pytest روی SQLite و PostgreSQL 16، ruff، makemigrations --check،
-# typecheck، oxlint، vitest. تست مرورگر روی محیط محلی محدود عمدتاً به‌علت کندی
-# قرمز شد و نمونه‌های بازاجراشده‌ی سریالی سبز شدند؛ پس جاب e2e فعلاً فقط گزارش
-# می‌دهد تا اولین اجرای سبز در CI.
+# typecheck، oxlint، vitest. تست مرورگر پس از بسته‌ی اصلاحی ۱۲ (به‌روزرسانی تست‌های
+# کهنه، بودجه‌ی زمانی، بیلد تولید به‌جای Vite dev و ماتریس اندازه با پایگاه داده‌ی جدا)
+# محلی سبز شد؛ جاب e2e تا اولین اجرای سبز کامل در CI فقط گزارش می‌دهد.
 #
 # نکته‌های طراحی:
 # - venv باید در ریشه‌ی ریپو باشد، چون frontend/e2e/start-backend.mjs پایتون را از
@@ -115,11 +115,16 @@ jobs:
       - run: npm run build
 
   e2e:
-    name: Browser tests (Playwright)
+    name: Browser tests (Playwright, ${{ matrix.project }})
     runs-on: ubuntu-latest
-    # اجرای محلی تست مرورگر (A1) روی محیط محدود عمدتاً به‌علت کندی قرمز شد؛
-    # تا اولین اجرای سبز در CI این جاب فقط گزارش می‌دهد. بعد از آن این خط حذف شود.
+    # هر اندازه جاب و پایگاه داده‌ی تازه‌ی خودش را دارد (بسته‌ی اصلاحی ۱۲) تا داده و تنظیمات
+    # اندازه‌ی قبلی انباشته نشود؛ restore هم جاب جدا دارد. تا اولین اجرای سبز کامل در CI
+    # این جاب فقط گزارش می‌دهد؛ پس از آن continue-on-error حذف شود.
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [laptop, desktop, mobile, restore]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -144,17 +149,22 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Playwright tests
         working-directory: frontend
+        env:
+          E2E_PROJECT: ${{ matrix.project }}
         run: npm run e2e
-      - name: Upload traces on failure
-        if: failure()
+      - name: Upload results and traces
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-traces
+          name: playwright-${{ matrix.project }}
           path: frontend/test-results/
           retention-days: 7
+
   production-smoke:
     name: Production build smoke (CSP)
     runs-on: ubuntu-latest
+    # بیلد تولید با serve.py و CSP واقعی؛ ثبت درخواست و تأیید مدیر سرتاسری.
+    # این جاب continue-on-error ندارد: قرمزی‌اش یعنی قلب محصول روی نمونه‌ی مشتری مرده است.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

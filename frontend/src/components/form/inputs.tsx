@@ -9,7 +9,8 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGr
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { JalaliCalendar, type JalaliCalendarProps } from "@/components/jalali-calendar"
-import { formatDate, onlyDigits, parseJalali, toJalaliString } from "@/lib/format"
+import { onlyDigits } from "@/lib/format"
+import { formatDate, parseJalali, toJalaliString } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 
 type BaseProps = Omit<React.ComponentProps<"input">, "value" | "onChange" | "type"> & {
@@ -190,6 +191,7 @@ export function JalaliDateInput({ id, value, onChange, onBlur, disabled, classNa
         inputMode="numeric"
         autoComplete="off"
         disabled={disabled}
+        placeholder="1405/01/01"
         value={value ?? ""}
         onChange={(e) => onChange(maskJalali(e.target.value))}
         onBlur={onBlur}

@@ -135,3 +135,56 @@ def test_backup_failure_or_local_changes_stop_before_anything_changes(repos, tmp
     assert u.main() == 1
     assert u.ran == [] and git(project, "rev-parse", "HEAD") == old
     assert not (tmp_path / "data" / update.HISTORY).exists()
+
+
+def commit_crlf_install_bat(repo):
+    """install.bat با blob CRLF در مخزن (همان وضعیتی که تحویل snapshot روی main ساخت):
+    کلون تازه از اول آن را دست‌خورده نشان می‌دهد، بی آن‌که مشتری چیزی عوض کرده باشد."""
+    (repo / ".gitattributes").write_text("* text=auto eol=lf\n*.bat text eol=crlf\n")
+    (repo / "install.bat").write_bytes(b"@echo off\r\necho install\r\n")
+    git(repo, "add", ".gitattributes")
+    blob = (
+        subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=repo, input=(repo / "install.bat").read_bytes(), capture_output=True, check=True)
+        .stdout.decode()
+        .strip()
+    )
+    git(repo, "update-index", "--add", "--cacheinfo", f"100644,{blob},install.bat")
+    git(repo, "commit", "-q", "-m", "crlf install.bat")
+
+
+@pytest.fixture
+def crlf_repos(tmp_path):
+    origin, project = tmp_path / "origin", tmp_path / "project"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    commit_version(origin, "1.0.0")
+    commit_crlf_install_bat(origin)
+    git(tmp_path, "clone", "-q", str(origin), str(project))
+    return origin, project
+
+
+def test_phantom_crlf_change_does_not_block_the_update(crlf_repos, tmp_path):
+    """مشتری موجودی که کلونش به‌علت CRLF بودن install.bat در مخزن «دست‌خورده» دیده می‌شود،
+    باید به نسخه‌ی اصلاح‌شده (LF) به‌روز شود، نه این‌که در گام اول رد شود."""
+    origin, project = crlf_repos
+    assert git(project, "status", "--porcelain") == "M install.bat"  # دست‌خوردگی ظاهری، بی تغییر واقعی
+    (origin / "install.bat").write_bytes(b"@echo off\necho install\necho new\n")
+    git(origin, "add", "install.bat")
+    commit_version(origin, "1.1.0")
+    u = FakeUpdate(project, tmp_path / "data")
+    assert u.main() == 0
+    assert git(project, "rev-parse", "HEAD") == git(origin, "rev-parse", "HEAD")
+    assert git(project, "status", "--porcelain") == ""
+
+
+def test_real_edit_next_to_phantom_crlf_still_blocks_the_update(crlf_repos, tmp_path):
+    origin, project = crlf_repos
+    old = git(project, "rev-parse", "HEAD")
+    (origin / "install.bat").write_bytes(b"@echo off\necho install\necho new\n")
+    git(origin, "add", "install.bat")
+    commit_version(origin, "1.1.0")
+    # ویرایش واقعی خود مشتری در همان فایل، فراتر از پایان‌خط
+    (project / "install.bat").write_bytes(b"@echo off\r\necho hand-made\r\n")
+    u = FakeUpdate(project, tmp_path / "data")
+    assert u.main() == 1
+    assert u.ran == [] and git(project, "rev-parse", "HEAD") == old

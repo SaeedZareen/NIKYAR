@@ -184,7 +184,7 @@ test.describe("قاعده‌های فرم", () => {
     // پر کردن: گواهی فقط برای استعلاجی، شمار روز زنده، خطای بازه
     await page.goto("/forms")
     await page.getByRole("link", { name: title }).click()
-    await expect(page.getByLabel("شماره‌ی گواهی پزشک", { exact: true })).toHaveCount(0)
+    await expect(page.getByRole("textbox", { name: "شماره‌ی گواهی پزشک" })).toHaveCount(0)
     await page.getByRole("radio", { name: "استعلاجی" }).click()
     await expect(page.getByLabel("شماره‌ی گواهی پزشک", { exact: true })).toBeVisible()
     await page.getByLabel("از تاریخ", { exact: true }).fill("14050905")
@@ -300,8 +300,9 @@ test.describe("ویژگی‌های پیشرفته‌ی فیلد", () => {
     const fill = async (nid: string) => {
       await page.goto("/forms")
       await page.getByRole("link", { name: title }).click()
-      await expect(page.getByLabel("ثبت‌کننده", { exact: true })).toHaveValue("admin")
-      await expect(page.getByLabel("ثبت‌کننده", { exact: true })).toBeDisabled()
+      // فقط‌خواندنی متن ثابت است، نه ورودی غیرفعال (بسته‌ی اصلاحی ۱۷)
+      await expect(page.getByText("admin", { exact: true })).toBeVisible()
+      await expect(page.getByRole("textbox", { name: "ثبت‌کننده" })).toHaveCount(0)
       await expect(page.getByRole("radio", { name: "گزینه‌ی ۲" })).toBeChecked()
       await page.getByLabel("کد پرسنلی", { exact: true }).fill("x-1")
       await page.getByLabel("کد ملی متقاضی", { exact: true }).fill(nid)

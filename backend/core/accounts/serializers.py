@@ -17,7 +17,7 @@ from .models import Role, User
 
 
 def granter_permissions(user) -> set[str]:
-    """مجوزهایی که این کاربر می‌تواند به نقش یا کاربری بدهد: همه برای مدیر کل، وگرنه فقط مجوزهای خودش."""
+    """مجوزهایی که این کاربر می‌تواند به نقش یا کاربری بدهد: همه برای مدیر سامانه، وگرنه فقط مجوزهای خودش."""
     return set(all_permissions()) if user.is_superuser else set(user.permission_codes())
 
 
@@ -108,17 +108,19 @@ class UserSerializer(serializers.ModelSerializer):
         allowed = granter_permissions(self.context["request"].user)
         too_much = [r.name for r in value if r not in before and not set(r.permissions) <= allowed]
         if too_much:
-            raise serializers.ValidationError(f"نقش «{too_much[0]}» مجوزهایی دارد که خودتان ندارید؛ فقط مدیر کل یا دارنده‌ی همه‌ی آن مجوزها می‌تواند آن را بدهد.")
+            raise serializers.ValidationError(
+                f"نقش «{too_much[0]}» مجوزهایی دارد که خودتان ندارید؛ فقط مدیر سامانه یا دارنده‌ی همه‌ی آن مجوزها می‌تواند آن را بدهد."
+            )
         return value
 
     def validate_is_superuser(self, value):
         request = self.context.get("request")
         if value and not (request and request.user.is_superuser):
-            raise serializers.ValidationError("فقط مدیر کل می‌تواند کاربر مدیر کل تعریف کند.")
+            raise serializers.ValidationError("فقط مدیر سامانه می‌تواند کاربر مدیر سامانه تعریف کند.")
         return value
 
     def validate(self, attrs):
-        # سد granter برای بازنشانی و غیرفعال‌سازی هم هست: راهبر کاربران حساب پرمجوزتر از خودش را نمی‌گیرد.
+        # سد granter برای بازنشانی و غیرفعال‌سازی هم هست: مدیر کاربران حساب پرمجوزتر از خودش را نمی‌گیرد.
         request = self.context.get("request")
         taking_over = (
             self.instance is not None
@@ -130,7 +132,7 @@ class UserSerializer(serializers.ModelSerializer):
         )
         if taking_over:
             raise serializers.ValidationError(
-                "این کاربر مجوزهایی دارد که خودتان ندارید؛ بازنشانی گذرواژه یا غیرفعال‌کردنش فقط با مدیر کل یا دارنده‌ی همه‌ی آن مجوزها ممکن است."
+                "این کاربر مجوزهایی دارد که خودتان ندارید؛ بازنشانی گذرواژه یا غیرفعال‌کردنش فقط با مدیر سامانه یا دارنده‌ی همه‌ی آن مجوزها ممکن است."
             )
         password = attrs.get("password")
         if password and self.instance is not None and self.instance.auth_source == User.AuthSource.LDAP:
@@ -152,7 +154,7 @@ class UserSerializer(serializers.ModelSerializer):
     def create(self, validated):
         password = validated.pop("password")
         validated.pop("must_change_password", None)
-        # گذرواژه‌ای که راهبر برای دیگری می‌گذارد همیشه موقت است؛ کلاینت خاموشش نمی‌کند.
+        # گذرواژه‌ای که مدیر سامانه برای دیگری می‌گذارد همیشه موقت است؛ کلاینت خاموشش نمی‌کند.
         temporary = True
         roles = validated.pop("roles", [])
         user = User(**validated)
@@ -301,7 +303,7 @@ class PermissionGroupSerializer(serializers.Serializer):
 
 
 class ProfileSerializer(serializers.ModelSerializer):
-    """آنچه هر کاربر خودش در «حساب من» تغییر می‌دهد؛ نام و نقش را راهبر سامانه تعیین می‌کند."""
+    """آنچه هر کاربر خودش در «حساب من» تغییر می‌دهد؛ نام و نقش را مدیر سامانه تعیین می‌کند."""
 
     signature = FileRefField(label="تصویر امضا", extensions=IMAGE_EXTENSIONS)
 

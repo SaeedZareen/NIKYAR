@@ -82,7 +82,7 @@ declare module "@tanstack/react-table" {
     wrap?: boolean
     /** ترازبندی (اعداد و مبالغ: end). */
     align?: "start" | "center" | "end"
-    /** مقدار ستون در خروجی اکسل؛ پیش‌فرض مقدار خام ستون. */
+    /** مقدار ستون در خروجی CSV؛ پیش‌فرض مقدار خام ستون. */
     exportValue?: (row: TData) => string | number | null | undefined
   }
 }

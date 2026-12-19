@@ -28,9 +28,12 @@ class Delivery(models.Model):
     error = models.CharField("خطا", max_length=500, blank=True)
     created_at = models.DateTimeField("زمان", auto_now_add=True, db_index=True)
     sent_at = models.DateTimeField("زمان ارسال", null=True, blank=True)
+    # هنگام ارسال گرفته می‌شود تا اجرای دوباره‌ی کار ارسال، پیام را دوباره نفرستد؛ در پایان آزاد می‌شود.
+    claimed_at = models.DateTimeField("شروع ارسال", null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["status", "-created_at"], name="delivery_status_created_idx")]
         verbose_name = "ارسال"
         verbose_name_plural = "ارسال‌ها"
 

@@ -43,7 +43,10 @@ class FormsConfig(AppConfig):
     ]
 
     def ready(self):
+        from . import unique_values
         from .custom_fields import sync
+
+        unique_values.register()
 
         # پس از migrate همه‌ی برنامه‌ها (ماژول‌ها spec خودشان را اعلام کرده‌اند)
         post_migrate.connect(sync, dispatch_uid="forms-custom-fields")

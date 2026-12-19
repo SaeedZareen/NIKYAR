@@ -63,12 +63,14 @@ export interface paths {
         get?: never;
         /**
          * @description «فراموشی گذرواژه» با کد پیامکی (اگر در «سامانه و امنیت» روشن و درگاه پیامک تنظیم باشد). POST نام کاربری ← کد به
-         *     موبایل ثبت‌شده؛ پاسخ برای نام کاربری نادرست هم همان است تا وجود حساب‌ها لو نرود. PUT کد و گذرواژه‌ی تازه.
+         *     موبایل ثبت‌شده؛ پاسخ در هر حالت یکسان است (موبایل همیشه خالی، حتی اگر پیامک کد نرسد) تا وجود حساب‌ها لو نرود.
+         *     PUT کد و گذرواژه‌ی تازه.
          */
         put: operations["auth_password_reset_update"];
         /**
          * @description «فراموشی گذرواژه» با کد پیامکی (اگر در «سامانه و امنیت» روشن و درگاه پیامک تنظیم باشد). POST نام کاربری ← کد به
-         *     موبایل ثبت‌شده؛ پاسخ برای نام کاربری نادرست هم همان است تا وجود حساب‌ها لو نرود. PUT کد و گذرواژه‌ی تازه.
+         *     موبایل ثبت‌شده؛ پاسخ در هر حالت یکسان است (موبایل همیشه خالی، حتی اگر پیامک کد نرسد) تا وجود حساب‌ها لو نرود.
+         *     PUT کد و گذرواژه‌ی تازه.
          */
         post: operations["auth_password_reset_create"];
         delete?: never;
@@ -2166,7 +2168,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description صدور آزمایشی شماره‌ی «سند نمونه» برای کیت رابط کاربری (فقط مدیر کل). */
+        /** @description صدور آزمایشی شماره‌ی «سند نمونه» برای کیت رابط کاربری (فقط مدیر سامانه). */
         post: operations["numbering_sequences_sample_issue_create"];
         delete?: never;
         options?: never;
@@ -3120,7 +3122,7 @@ export interface paths {
         };
         /**
          * @description کارتابل: ?box=mine (منتظر من)، group (گروهی)، delegated (جانشینی)، done (انجام‌شده).
-         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر کل دیدنی است.
+         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر سامانه دیدنی است.
          */
         get: operations["workflow_tasks_list"];
         put?: never;
@@ -3140,7 +3142,7 @@ export interface paths {
         };
         /**
          * @description کارتابل: ?box=mine (منتظر من)، group (گروهی)، delegated (جانشینی)، done (انجام‌شده).
-         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر کل دیدنی است.
+         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر سامانه دیدنی است.
          */
         get: operations["workflow_tasks_retrieve"];
         put?: never;
@@ -3162,7 +3164,7 @@ export interface paths {
         put?: never;
         /**
          * @description کارتابل: ?box=mine (منتظر من)، group (گروهی)، delegated (جانشینی)، done (انجام‌شده).
-         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر کل دیدنی است.
+         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر سامانه دیدنی است.
          */
         post: operations["workflow_tasks_claim_create"];
         delete?: never;
@@ -3182,7 +3184,7 @@ export interface paths {
         put?: never;
         /**
          * @description کارتابل: ?box=mine (منتظر من)، group (گروهی)، delegated (جانشینی)، done (انجام‌شده).
-         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر کل دیدنی است.
+         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر سامانه دیدنی است.
          */
         post: operations["workflow_tasks_complete_create"];
         delete?: never;
@@ -3202,7 +3204,7 @@ export interface paths {
         put?: never;
         /**
          * @description کارتابل: ?box=mine (منتظر من)، group (گروهی)، delegated (جانشینی)، done (انجام‌شده).
-         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر کل دیدنی است.
+         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر سامانه دیدنی است.
          */
         post: operations["workflow_tasks_release_create"];
         delete?: never;
@@ -3220,7 +3222,7 @@ export interface paths {
         };
         /**
          * @description کارتابل: ?box=mine (منتظر من)، group (گروهی)، delegated (جانشینی)، done (انجام‌شده).
-         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر کل دیدنی است.
+         *     هر کار برای گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر سامانه دیدنی است.
          */
         get: operations["workflow_tasks_counts_retrieve"];
         put?: never;
@@ -3578,7 +3580,7 @@ export interface components {
              * @description شناسه‌ی این درخواست کد
              */
             token: string;
-            /** @description موبایل پوشیده، مثل ۰۹۱۲***۲۳۳؛ خالی در بازیابی برای نام کاربری ناشناخته */
+            /** @description موبایل پوشیده، مثل ۰۹۱۲***۲۳۳؛ در بازیابی گذرواژه همیشه خالی است تا وجود حساب لو نرود */
             mobile: string;
         };
         ChangePasswordRequest: {
@@ -6810,7 +6812,7 @@ export interface components {
             /** تعریف BPMN */
             bpmn?: string;
         };
-        /** @description آنچه هر کاربر خودش در «حساب من» تغییر می‌دهد؛ نام و نقش را راهبر سامانه تعیین می‌کند. */
+        /** @description آنچه هر کاربر خودش در «حساب من» تغییر می‌دهد؛ نام و نقش را مدیر سامانه تعیین می‌کند. */
         PatchedProfileRequest: {
             /** آدرس ایمیل */
             email?: string;
@@ -7705,6 +7707,26 @@ export interface components {
              */
             jobs_keep_days: number;
             /**
+             * نگه‌داری اعلان خوانده‌شده (روز)
+             * @default 180
+             */
+            notifications_keep_days: number;
+            /**
+             * نگه‌داری گزارش ارسال پیامک و ایمیل (روز)
+             * @default 180
+             */
+            deliveries_keep_days: number;
+            /**
+             * نگه‌داری سوابق تغییرات (روز)
+             * @default 730
+             */
+            audit_keep_days: number;
+            /**
+             * حذف پیش‌نویس درخواست گردش کار پس از (روز)
+             * @default 90
+             */
+            request_draft_days: number;
+            /**
              * کمترین طول گذرواژه
              * @default 8
              */
@@ -7779,6 +7801,26 @@ export interface components {
              * @default 30
              */
             jobs_keep_days: number;
+            /**
+             * نگه‌داری اعلان خوانده‌شده (روز)
+             * @default 180
+             */
+            notifications_keep_days: number;
+            /**
+             * نگه‌داری گزارش ارسال پیامک و ایمیل (روز)
+             * @default 180
+             */
+            deliveries_keep_days: number;
+            /**
+             * نگه‌داری سوابق تغییرات (روز)
+             * @default 730
+             */
+            audit_keep_days: number;
+            /**
+             * حذف پیش‌نویس درخواست گردش کار پس از (روز)
+             * @default 90
+             */
+            request_draft_days: number;
             /**
              * کمترین طول گذرواژه
              * @default 8

@@ -1,6 +1,5 @@
-// قالب‌بندی نمایشی: ارقام فارسی، جداکننده‌ی هزارگان، تاریخ شمسی.
-// مقدارها در کد و API لاتین می‌مانند؛ این توابع فقط برای نمایش‌اند.
-import { format as formatJalali, isValid, parse } from "date-fns-jalali"
+// قالب‌بندی نمایشی سبک: ارقام فارسی و جداکننده‌ی هزارگان (بی کتابخانه‌ی تاریخ،
+// تا صفحه‌ی ورود آن را نکشد؛ تاریخ شمسی در lib/jalali است). مقدارها در کد و API لاتین می‌مانند.
 
 const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
 const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩"
@@ -47,50 +46,6 @@ export function formatFileSize(bytes: number): string {
   return `${new Intl.NumberFormat("fa-IR", { maximumFractionDigits: digits }).format(value)} ${units[i]}`
 }
 
-/** قالب تاریخ در API: «۱۴۰۵/۰۸/۱۴» با ارقام لاتین. */
-const API_DATE_FORMAT = "yyyy/MM/dd"
-
-/** رشته‌ی تاریخ شمسی API را به Date تبدیل می‌کند؛ نامعتبر ← undefined. */
-export function parseJalali(value: string | null | undefined): Date | undefined {
-  if (!value) return undefined
-  const d = parse(toEnDigits(value), API_DATE_FORMAT, new Date())
-  return isValid(d) ? d : undefined
-}
-
-/** Date را به رشته‌ی شمسی API تبدیل می‌کند. */
-export function toJalaliString(date: Date | null | undefined): string {
-  return date ? formatJalali(date, API_DATE_FORMAT) : ""
-}
-
-/**
- * نمایش تاریخ شمسی با ارقام فارسی.
- * ورودی: Date، رشته‌ی ISO، یا رشته‌ی شمسی API.
- * سبک‌ها: short «۱۴۰۵/۰۸/۱۴»، long «۱۴ آبان ۱۴۰۵»، full «چهارشنبه ۱۴ آبان ۱۴۰۵»، weekday «چهارشنبه».
- */
-export function formatDate(
-  value: Date | string | null | undefined,
-  style: "short" | "long" | "full" | "weekday" = "short"
-): string {
-  const date = typeof value === "string" ? (parseJalali(value) ?? new Date(value)) : value
-  if (!date || !isValid(date)) return "—"
-  const pattern = { short: API_DATE_FORMAT, long: "d MMMM yyyy", full: "EEEE d MMMM yyyy", weekday: "EEEE" }[style]
-  return toFaDigits(formatJalali(date, pattern))
-}
-
-/** زمان «۱۴:۰۵». */
-function formatTime(value: Date | string | null | undefined): string {
-  const date = typeof value === "string" ? new Date(value) : value
-  if (!date || !isValid(date)) return "—"
-  return toFaDigits(formatJalali(date, "HH:mm"))
-}
-
-/** تاریخ و زمان «۱۴۰۵/۰۸/۱۴ ۱۴:۰۵». */
-export function formatDateTime(value: Date | string | null | undefined): string {
-  const date = typeof value === "string" ? new Date(value) : value
-  if (!date || !isValid(date)) return "—"
-  return `${formatDate(date)} ${formatTime(date)}`
-}
-
 const ONES = ["", "یک", "دو", "سه", "چهار", "پنج", "شش", "هفت", "هشت", "نه"]
 const TEENS = ["ده", "یازده", "دوازده", "سیزده", "چهارده", "پانزده", "شانزده", "هفده", "هجده", "نوزده"]
 const TENS = ["", "", "بیست", "سی", "چهل", "پنجاه", "شصت", "هفتاد", "هشتاد", "نود"]
@@ -123,4 +78,17 @@ export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return [h && `${toFaDigits(h)} ساعت`, m && `${toFaDigits(m)} دقیقه`].filter(Boolean).join(" و ") || "۰ دقیقه"
+}
+
+/**
+ * درستی تاریخ شمسی «۱۴۰۵/۰۸/۱۴» با حساب ساده (ماه‌های ۳۱/۳۰ روزه و کبیسه‌ی چرخه‌ی ۳۳ساله،
+ * هم‌خوان با jdatetime سرور در بازه‌ی ۱۲۰۰ تا ۱۶۰۰)؛ برای اعتبارسنجی فرم بی کتابخانه‌ی تاریخ.
+ */
+export function isValidJalaliDate(value: string): boolean {
+  const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(toEnDigits(value.trim()))
+  if (!m) return false
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (month < 1 || month > 12 || day < 1) return false
+  const leap = [1, 5, 9, 13, 17, 22, 26, 30].includes(year % 33)
+  return day <= (month <= 6 ? 31 : month <= 11 ? 30 : leap ? 30 : 29)
 }

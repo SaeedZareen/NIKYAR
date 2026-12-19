@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { StatusBadge } from "@/components/status-badge"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { schemas } from "@/lib/validators"
 
 type User = Schemas["User"]
@@ -36,7 +36,7 @@ const LABELS = {
   must_change_password: "تغییر گذرواژه در ورود بعدی",
   roles: "نقش‌ها",
   is_active: "حساب فعال",
-  is_superuser: "مدیر کل",
+  is_superuser: "مدیر سامانه",
 }
 
 function userSchema(isNew: boolean) {
@@ -198,7 +198,7 @@ export function UserSheet({ user, open, onOpenChange }: Props) {
             control={form.control}
             name="must_change_password"
             label="تغییر گذرواژه در ورود بعدی"
-            description="گذرواژه‌ای که راهبر تعیین می‌کند موقت است: کاربر در نخستین ورود باید گذرواژه‌ی خودش را بگذارد."
+            description="گذرواژه‌ای که مدیر سامانه تعیین می‌کند موقت است: کاربر در نخستین ورود باید گذرواژه‌ی خودش را بگذارد."
             render={({ id }) => (
               <div className="flex min-h-7 items-center gap-2">
                 <Switch id={id} checked disabled />
@@ -245,7 +245,7 @@ export function UserSheet({ user, open, onOpenChange }: Props) {
           <FormField
             control={form.control}
             name="is_superuser"
-            label="مدیر کل"
+            label="مدیر سامانه"
             render={({ field, id }) => (
               <div className="flex min-h-7 items-center gap-2">
                 <Switch id={id} checked={field.value} onCheckedChange={field.onChange} />

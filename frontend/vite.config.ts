@@ -17,4 +17,11 @@ export default defineConfig({
       "/api": { target: process.env.NIKYAR_API ?? "http://127.0.0.1:8000", changeOrigin: false },
     },
   },
+  // آزمون مرورگر بیلد تولید را با vite preview سرو می‌کند (بسته‌ی اصلاحی ۱۲)؛ همان پروکسی API لازم است.
+  preview: {
+    host: true,
+    proxy: {
+      "/api": { target: process.env.NIKYAR_API ?? "http://127.0.0.1:8000", changeOrigin: false },
+    },
+  },
 })

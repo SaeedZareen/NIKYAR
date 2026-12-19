@@ -2,6 +2,10 @@
 Safe update of NIKYAR (update.bat, update.sh). Stdlib only, so it keeps running while pip replaces the packages.
 
 1. Refuse when tracked files were changed by hand (git would refuse later, after the backup).
+   A line-ending-only difference is not a hand change: install.bat was once stored with CRLF in the
+   repository, so a fresh clone looked modified forever and the update refused at this step. Such
+   phantom changes are set aside from the new version's copy right before the merge; a real edit
+   in the same file still refuses.
 2. git fetch; nothing to do when this is already the latest version.
 3. Back up everything (manage.py database backup, kind pre-update; the last 3 are kept).
 4. git merge --ff-only, then the install steps: packages, user interface, database migrations, static files.
@@ -31,6 +35,10 @@ KEEP_HISTORY = 20
 VERSION = re.compile(r'^VERSION = "([^"]+)"', re.M)
 
 
+def _without_crlf(blob: bytes) -> bytes:
+    return blob.replace(b"\r\n", b"\n")
+
+
 class StepFailed(Exception):
     def __init__(self, step: str):
         super().__init__(step)
@@ -53,7 +61,7 @@ class Update:
     def install_steps(self) -> list[tuple[str, list[str], Path]]:
         npm = shutil.which("npm") or "npm"
         return [
-            ("Python packages", [self.python, "-m", "pip", "install", "--prefer-binary", "-q", "-r", "requirements.txt"], self.backend),
+            ("Python packages", [self.python, "-m", "pip", "install", "--prefer-binary", "-q", "-r", "requirements-lock.txt"], self.backend),
             ("Frontend packages", [npm, "ci", "--no-audit", "--no-fund"], self.frontend),
             ("User interface", [npm, "run", "build"], self.frontend),
             ("Compress interface", [self.python, "compress_frontend.py"], self.backend),
@@ -99,9 +107,43 @@ class Update:
             found = None
         return found[1] if found else commit[:8]
 
+    def git_bytes(self, *args: str) -> bytes:
+        proc = subprocess.run(["git", *args], cwd=self.project, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if proc.returncode != 0:
+            raise StepFailed("git " + args[0])
+        return proc.stdout
+
+    def phantom_line_ending_changes(self) -> list[str] | None:
+        """مسیر فایل‌هایی که فقط پایان‌خطشان با مخزن فرق دارد؛ None یعنی تغییر واقعی هم هست و به‌روزرسانی باید رد شود."""
+        entries = self.git_bytes("status", "--porcelain", "-z", "--untracked-files=no").split(b"\0")
+        phantom = []
+        index = 0
+        while index < len(entries):
+            entry = entries[index].decode("utf-8", "surrogateescape")
+            index += 1
+            if not entry:
+                continue
+            code, path = entry[:2], entry[3:]
+            if "R" in code or "C" in code:
+                index += 1  # مسیر مبدأ در ورودی بعدی است
+                return None
+            if set(code) - {"M", " "}:
+                return None
+            try:
+                head = self.git_bytes("show", f"HEAD:{path}")
+                staged = self.git_bytes("show", f":{path}") if code[0] == "M" else head
+                working = (self.project / path).read_bytes()
+            except (StepFailed, OSError):
+                return None
+            if b"\0" in head or _without_crlf(working) != _without_crlf(head) or _without_crlf(staged) != _without_crlf(head):
+                return None
+            phantom.append(path)
+        return phantom
+
     def main(self) -> int:
         try:
-            if self.git("status", "--porcelain", "--untracked-files=no"):
+            phantom = self.phantom_line_ending_changes()
+            if phantom is None:
                 self.say("[ERROR] Files of NIKYAR were changed by hand (git status shows them). Nothing was updated; contact support.")
                 return 1
             old = self.git("rev-parse", "HEAD")
@@ -129,6 +171,13 @@ class Update:
 
         migrated = False
         try:
+            for path in phantom:
+                # دست‌خوردگی ظاهری پایان‌خط: نسخه‌ی تازه‌ی همان فایل جای آن می‌نشیند تا merge رد نشود
+                self.say(f"Note: {path} only differed in line endings; taking the new version of it.")
+                if self.git("ls-tree", new, "--", path):
+                    self.git("restore", "--source", new, "--staged", "--worktree", "--", path)
+                else:
+                    self.git("rm", "-q", "--", path)
             self.git("merge", "--ff-only", "--quiet", new)
             for step, args, cwd in self.install_steps():
                 migrated = migrated or step == "Database"

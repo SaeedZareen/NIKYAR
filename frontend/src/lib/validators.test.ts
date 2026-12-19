@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { formatDate, formatFileSize, formatMoney, formatNumber, parseJalali, toEnDigits, toFaDigits, toJalaliString } from "@/lib/format"
+import { formatFileSize, formatMoney, formatNumber, toEnDigits, toFaDigits } from "@/lib/format"
+import { formatDate, parseJalali, toJalaliString } from "@/lib/jalali"
 import {
   isValidCardNumber,
   isValidEmail,
@@ -69,6 +70,9 @@ describe("validators", () => {
     expect(schemas.jalaliDate.safeParse("1405/08/14").success).toBe(true)
     expect(schemas.jalaliDate.safeParse("1405/13/40").success).toBe(false)
     expect(schemas.jalaliDate.safeParse("1405/08").success).toBe(false)
+    // اسفند کبیسه (۱۴۰۳) ۳۰ روزه و سال عادی (۱۴۰۴) ۲۹ روزه است
+    expect(schemas.jalaliDate.safeParse("1403/12/30").success).toBe(true)
+    expect(schemas.jalaliDate.safeParse("1404/12/30").success).toBe(false)
   })
   it("schemas normalize and report Persian messages", () => {
     expect(schemas.mobile.parse("۰۹۱۲ ۱۲۳ ۴۵۶۷")).toBe("09121234567")

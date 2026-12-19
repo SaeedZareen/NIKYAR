@@ -61,7 +61,7 @@ test.describe("کاربران", () => {
     await expect(rows(page)).toHaveCount(names.length)
     for (const [i, name] of names.entries()) await expect(rows(page).nth(i)).toContainText(name)
     await page.getByRole("button", { name: "نقش‌ها", exact: true }).click()
-    await page.getByRole("option", { name: "راهبر سامانه" }).click()
+    await page.getByRole("option", { name: "مدیر سامانه" }).click()
     await page.keyboard.press("Escape")
     await expect(rows(page)).toHaveCount(1)
     await expect(rows(page).first()).toContainText("علی رضایی")
@@ -80,7 +80,7 @@ test.describe("کاربران", () => {
     await sheet.getByRole("textbox", { name: "نام کاربری" }).fill("admin")
     await sheet.getByRole("textbox", { name: "موبایل" }).fill("۰۹۱۲۳۴۵۶۷۸۹")
     await sheet.getByRole("textbox", { name: "گذرواژه" }).fill("Strong-Pass-1")
-    await sheet.getByRole("checkbox", { name: "مدیران" }).click()
+    await sheet.getByRole("checkbox", { name: "مدیر واحد" }).click()
     await sheet.getByRole("button", { name: "ذخیره" }).click()
     // نام کاربری تکراری: خطای سرور زیر همان فیلد
     await expect(sheet.getByText("این نام کاربری قبلاً برای کاربر دیگری ثبت شده است.").first()).toBeVisible()
@@ -91,7 +91,7 @@ test.describe("کاربران", () => {
 
     await page.getByRole("searchbox").fill(`user_${id}`)
     await expect(rows(page)).toHaveCount(1)
-    await expect(rows(page).first()).toContainText("مدیران")
+    await expect(rows(page).first()).toContainText("مدیر واحد")
 
     await rowAction(page, `آزمون${id}`, "غیرفعال‌کردن")
     await page.getByRole("alertdialog").getByRole("button", { name: "غیرفعال‌کردن" }).click()

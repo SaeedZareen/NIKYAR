@@ -58,7 +58,7 @@ class SimilarityValidator(UserAttributeSimilarityValidator):
 
 
 def set_password(user: User, raw: str, *, temporary: bool = False) -> None:
-    """گذرواژه‌ی تازه؛ temporary یعنی کاربر باید در ورود بعدی آن را عوض کند (گذرواژه‌ای که راهبر تعیین کرده)."""
+    """گذرواژه‌ی تازه؛ temporary یعنی کاربر باید در ورود بعدی آن را عوض کند (گذرواژه‌ای که مدیر سامانه تعیین کرده)."""
     user.set_password(raw)
     user.password_changed_at = timezone.now()
     user.must_change_password = temporary

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDate } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 import { schemas } from "@/lib/validators"
 
 const KINDS = { organization: "خاص سازمان", official: "رسمی" } as const

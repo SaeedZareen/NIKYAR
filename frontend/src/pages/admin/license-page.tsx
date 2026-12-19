@@ -15,7 +15,8 @@ import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { api, errorMessage, unwrap } from "@/lib/api/client"
-import { formatDate, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 
 /** «ماژول‌ها و لایسنس»: وضعیت اعتبار، کاربران، ماژول‌ها، شناسه‌ی نصب و بارگذاری فایل لایسنس. */
 export default function LicensePage() {

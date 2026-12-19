@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { ApiError, api, errorMessage, unwrap } from "@/lib/api/client"
-import { formatDateTime, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 
 const MAX = 2000
@@ -17,7 +18,7 @@ const MAX = 2000
  * گفت‌وگوی درخواست: پیام‌های پیوسته‌ی درخواست‌دهنده و گیرنده‌ها، جدا از یادداشت هر تصمیم؛
  * هر پیام به شرکت‌کنندگان دیگر اعلان می‌شود.
  */
-export function Discussion({ requestId }: { requestId: number }) {
+export function Discussion({ requestId, onDirtyChange }: { requestId: number; onDirtyChange?: (dirty: boolean) => void }) {
   const qc = useQueryClient()
   const key = [...TASKS_KEY, "comments", requestId]
   const comments = useQuery({
@@ -38,6 +39,10 @@ export function Discussion({ requestId }: { requestId: number }) {
     onError: (e) => (e instanceof ApiError && e.fields.text ? setError(e.fields.text) : toast.error(errorMessage(e))),
   })
   const rows = comments.data ?? []
+  // پیام نوشته‌شده‌ی نفرستاده با خروج گم نمی‌شود (گارد صفحه، بسته‌ی اصلاحی ۱۷).
+  React.useEffect(() => {
+    onDirtyChange?.(text.trim().length > 0 && !send.isPending)
+  }, [text, send.isPending, onDirtyChange])
 
   return (
     <Section

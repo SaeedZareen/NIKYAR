@@ -119,6 +119,11 @@ class Request(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "-created_at"], name="request_status_created_idx"),
+            # آشکارساز گیرکرده هر ۵ دقیقه: فقط درخواست‌های در جریانِ بی‌انتظار و بی‌نشانه (DB-07)
+            models.Index(fields=["status"], condition=Q(status="running", wake_at__isnull=True, stuck_at__isnull=True), name="request_stuck_scan_idx"),
+        ]
         verbose_name = "درخواست"
         verbose_name_plural = "درخواست‌ها"
 
@@ -168,6 +173,10 @@ class Task(models.Model):
         verbose_name = "کار"
         verbose_name_plural = "کارها"
         constraints = [models.UniqueConstraint(fields=["request", "spiff_id"], name="workflow_task_unique_spiff")]
+        indexes = [
+            # یادآوری مهلت هر ۵ دقیقه از remind_at شروع می‌شود، نه از همه‌ی کارهای آینده‌مهلت (DB-07)
+            models.Index(fields=["remind_at"], condition=Q(status="open", reminded_at__isnull=True), name="task_open_remind_idx")
+        ]
 
     def __str__(self):
         return f"{self.title} — {self.request}"

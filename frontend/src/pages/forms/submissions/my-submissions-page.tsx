@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/layout/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { editUrl, printUrl, submissionUrl } from "./links"
 
 type Submission = Schemas["FormSubmission"]

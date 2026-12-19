@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout/page-header"
 import { Button } from "@/components/ui/button"
 import { api, unwrap } from "@/lib/api/client"
 
-/** همه‌ی جانشینی‌ها برای راهبر سامانه یا منابع انسانی؛ تعیین جانشین برای هر کاربر. */
+/** همه‌ی جانشینی‌ها برای مدیر سامانه یا منابع انسانی؛ تعیین جانشین برای هر کاربر. */
 export default function DelegationsPage() {
   const list = useQuery({ queryKey: [...DELEGATIONS_KEY, "all"], queryFn: () => unwrap(api.GET("/api/delegations/", { params: { query: { scope: "all" } } })) })
   const [adding, setAdding] = React.useState(false)

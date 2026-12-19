@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from rest_framework.exceptions import PermissionDenied
 
 from core.delegation import service as delegation
@@ -18,7 +18,7 @@ from core.forms import engine as form_engine
 from core.kernel.api import BusinessError
 
 from . import access, service
-from .models import Request, Task
+from .models import Request, Task, TaskVote
 
 BOXES = ("mine", "group", "delegated", "done")
 
@@ -54,16 +54,37 @@ def _delegated_ids(user) -> list[int]:
     principals = delegation.principals_of(user)
     if not principals:
         return []
-    candidates = _open().filter(Q(candidates__in=principals) | Q(claimed_by__in=principals)).exclude(candidates=user).distinct()
+    candidates = (
+        Task.objects.filter(status=Task.Status.OPEN, request__status=Request.Status.RUNNING)
+        .filter(Q(claimed_by__in=principals) | Q(claimed_by__isnull=True, candidates__in=principals))
+        .exclude(candidates=user)
+        .distinct()
+        .select_related("request")
+    )
     return [t.pk for t in candidates.prefetch_related("candidates") if service.acting_for(user, t)[0]]
 
 
 def counts(user) -> dict[str, int]:
-    return {name: box(user, name).count() for name in BOXES if name != "done"}
+    """
+    شمارش سه زبانه از سمت گیرنده (بسته‌ی ۱۵، DB-03): به‌جای شمارش گیرنده‌ی همه‌ی کارهای باز،
+    فقط کارهای همین کاربر با Exists روی جدول گیرنده‌ها شمرده می‌شود؛ خروجی همان box است.
+    """
+    through = Task.candidates.through
+    other_candidate = Exists(through.objects.filter(task=OuterRef("task_id")).exclude(user=user))
+    voted = Exists(TaskVote.objects.filter(task=OuterRef("task_id"), candidate=user))
+    open_tasks = Task.objects.filter(status=Task.Status.OPEN, request__status=Request.Status.RUNNING)
+    claimed = open_tasks.filter(claimed_by=user).count()
+    # کارهای گیرنده‌ی من از جدول گیرنده‌ها شروع می‌شوند (ایندکس کاربر)، نه از همه‌ی کارهای باز
+    as_candidate = through.objects.filter(user=user, task__status=Task.Status.OPEN, task__request__status=Request.Status.RUNNING)
+    single_any = as_candidate.filter(task__completion=Task.Completion.ANY, task__claimed_by__isnull=True).exclude(other_candidate).count()
+    all_waiting = as_candidate.filter(task__completion=Task.Completion.ALL).exclude(task__claimed_by=user).exclude(voted).count()
+    mine = claimed + single_any + all_waiting
+    group = as_candidate.filter(task__completion=Task.Completion.ANY, task__claimed_by__isnull=True).filter(other_candidate).count()
+    return {"mine": mine, "group": group, "delegated": len(_delegated_ids(user))}
 
 
 def can_view(user, task: Task) -> bool:
-    """گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر کل."""
+    """گیرنده‌ها، جانشین مجاز، انجام‌دهنده، مدیران فرایند و مدیر سامانه."""
     if user.is_superuser or task.acted_by_id == user.pk or task.candidates.filter(pk=user.pk).exists() or task.votes.filter(actor=user).exists():
         return True
     if service.acting_for(user, task)[0]:

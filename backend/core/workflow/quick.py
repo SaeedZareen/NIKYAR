@@ -76,7 +76,7 @@ def use(token: str) -> QuickAction:
 
     # پس از انقضای لایسنس تصمیم تازه با پیوند ایمیل هم اجرا نمی‌شود؛ خواندن وضعیت پیوند باز است.
     if license_status().expired:
-        raise LicenseBlocked("اعتبار لایسنس سامانه تمام شده و فقط مشاهده‌ی اطلاعات ممکن است؛ برای تمدید با راهبر سامانه تماس بگیرید.")
+        raise LicenseBlocked("اعتبار لایسنس سامانه تمام شده و فقط مشاهده‌ی اطلاعات ممکن است؛ برای تمدید با مدیر سامانه تماس بگیرید.")
     with transaction.atomic():
         action = QuickAction.objects.select_for_update().filter(token=token).first()
         if state(action) != "ready":

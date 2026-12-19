@@ -120,7 +120,7 @@ class DelegationViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.D
         """لغو: جانشینی آینده حذف می‌شود؛ جانشینی جاری از امروز پایان می‌یابد (سابقه‌اش می‌ماند)."""
         d = self.get_object()
         if d.principal != request.user and not has_perm(request.user, MANAGE):
-            raise BusinessError("فقط اصیل یا راهبر سامانه می‌تواند جانشینی را لغو کند.")
+            raise BusinessError("فقط اصیل یا مدیر سامانه می‌تواند جانشینی را لغو کند.")
         today = timezone.localdate()
         if d.end_date < today:
             raise BusinessError("این جانشینی تمام شده است.")

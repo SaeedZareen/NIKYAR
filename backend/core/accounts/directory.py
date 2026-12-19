@@ -2,14 +2,16 @@
 ورود با حساب ویندوز سازمان (6.7): Active Directory یا هر سرور LDAP، با ldap3 (بی کتابخانه‌ی C، روی ویندوز هم).
 
 1. اتصال با «حساب جست‌وجو» و یافتن کاربر با فیلتر (پیش‌فرض sAMAccountName) زیر ریشه‌ی جست‌وجو.
-2. اگر «گروه‌های مجاز» تعیین شده، کاربر باید عضو یکی باشد؛ عضویت تودرتو با قاعده‌ی LDAP_MATCHING_RULE_IN_CHAIN
-   (‎1.2.840.113556.1.4.1941، ویژه‌ی AD) و عضویت مستقیم با memberOf.
-3. اتصال دوباره با DN خود کاربر و گذرواژه‌اش (گذرواژه در نیک‌یار نگه داشته نمی‌شود).
+2. اتصال دوباره با DN خود کاربر و گذرواژه‌اش (گذرواژه در نیک‌یار نگه داشته نمی‌شود). برای نام کاربری ناموجود هم
+   یک bind با DN ساختگی انجام می‌شود تا پیام و توالی عملیات، وجود حساب را لو ندهد (شمارش حساب).
+3. فقط پس از گذرواژه‌ی درست، اگر «گروه‌های مجاز» تعیین شده، کاربر باید عضو یکی باشد؛ عضویت تودرتو با قاعده‌ی
+   LDAP_MATCHING_RULE_IN_CHAIN ‏(1.2.840.113556.1.4.1941، ویژه‌ی AD) و عضویت مستقیم با memberOf.
 4. کاربر نیک‌یار با همان نام کاربری ساخته (اگر «ساخت خودکار») یا نام، ایمیل و موبایلش هم‌سان می‌شود؛ منبع ورودش «ldap».
 
 کاربران محلی (مثل admin) همیشه با گذرواژه‌ی نیک‌یار وارد می‌شوند. پیام خطاها فارسی است.
 """
 
+import uuid
 from dataclasses import dataclass, field
 
 from ldap3 import SUBTREE, SYNC, Connection, Server
@@ -28,7 +30,7 @@ TIMEOUT = 10
 
 
 class DirectoryError(Exception):
-    """خطای پیکربندی یا اتصال، با پیام فارسی برای راهبر یا کاربر."""
+    """خطای پیکربندی یا اتصال، با پیام فارسی برای مدیر سامانه یا کاربر."""
 
 
 @dataclass
@@ -147,19 +149,21 @@ def authenticate(username: str, password: str) -> User | None:
     conn = service_connection(cfg)
     try:
         entry = find(conn, cfg, username)
-        if entry is None:
+        # گذرواژه پیش از گروه بررسی می‌شود و برای نام کاربری ناموجود bind ساختگی انجام می‌شود؛
+        # وگرنه پیام یا زمان‌بندی پاسخ، وجود و وضعیت حساب سازمانی را بی گذرواژه‌ی درست لو می‌دهد.
+        dn = entry.dn if entry else f"CN=nikyar-no-such-user-{uuid.uuid4().hex}" + (f",{cfg['base_dn']}" if cfg["base_dn"] else "")
+        personal = connect(cfg, dn, password)
+        if personal is not None:
+            personal.unbind()
+        if entry is None or personal is None:
             return None
         if not in_allowed_groups(conn, cfg, entry):
-            raise DirectoryError("حساب شما در گروه‌های مجاز ورود به نیک‌یار نیست؛ به راهبر سامانه خبر دهید.")
+            raise DirectoryError("حساب شما در گروه‌های مجاز ورود به نیک‌یار نیست؛ به مدیر سامانه خبر دهید.")
     finally:
         conn.unbind()
-    personal = connect(cfg, entry.dn, password)
-    if personal is None:
-        return None
-    personal.unbind()
     if local is None:
         if not cfg["auto_create"]:
-            raise DirectoryError("حساب شما هنوز در نیک‌یار ساخته نشده است؛ به راهبر سامانه خبر دهید.")
+            raise DirectoryError("حساب شما هنوز در نیک‌یار ساخته نشده است؛ به مدیر سامانه خبر دهید.")
         from core.licensing.service import check_user_capacity
 
         check_user_capacity()

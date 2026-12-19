@@ -12,7 +12,10 @@ type Props = {
   onSelect: (key: string) => void
 }
 
-/** فهرست انتخاب بخش در ستون کناری صفحه‌های دوستونه (فهرست‌های پایه، تنظیمات). */
+/**
+ * فهرست انتخاب بخش در ستون کناری صفحه‌های دوستونه (فهرست‌های پایه، تنظیمات).
+ * روی موبایل انتخابگر فشرده است تا فهرست بلند بخش‌ها پیش از محتوا نیاید (بسته‌ی اصلاحی ۱۷).
+ */
 export function SectionNav({ label, items, current, onSelect }: Props) {
   if (!items) {
     return (
@@ -25,7 +28,19 @@ export function SectionNav({ label, items, current, onSelect }: Props) {
   }
   return (
     <nav aria-label={label}>
-      <ul className="flex flex-col gap-0.5">
+      <select
+        aria-label={label}
+        value={current ?? ""}
+        onChange={(e) => onSelect(e.target.value)}
+        className="h-10 w-full rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 lg:hidden"
+      >
+        {items.map((item) => (
+          <option key={item.key} value={item.key}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+      <ul className="hidden flex-col gap-0.5 lg:flex">
         {items.map((item) => (
           <li key={item.key}>
             <button

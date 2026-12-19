@@ -108,7 +108,7 @@ test("ثبت درخواست و تأیید مدیر روی بیلد تولید ب
   await bossPage.getByLabel("نام کاربری", { exact: true }).fill(bossName)
   await bossPage.getByLabel("گذرواژه", { exact: true }).fill(PASSWORD)
   await bossPage.getByRole("button", { name: "ورود" }).click()
-  // گذرواژه‌ای که راهبر برای دیگری می‌گذارد همیشه موقت است (بسته‌ی اصلاحی ۳)؛
+  // گذرواژه‌ای که مدیر سامانه برای دیگری می‌گذارد همیشه موقت است (بسته‌ی اصلاحی ۳)؛
   // مدیر در نخستین ورود گذرواژه‌ی تازه می‌گذارد، مثل مشتری واقعی.
   await expect(bossPage.getByRole("heading", { level: 1, name: "تعیین گذرواژه‌ی تازه" })).toBeVisible()
   await bossPage.getByLabel("گذرواژه‌ی فعلی", { exact: true }).fill(PASSWORD)

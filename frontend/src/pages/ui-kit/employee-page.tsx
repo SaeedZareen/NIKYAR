@@ -5,7 +5,8 @@ import { PageHeader } from "@/components/layout/page-header"
 import { Section } from "@/components/layout/section"
 import { StatusBadge } from "@/components/status-badge"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { formatDate, formatMoney, toFaDigits } from "@/lib/format"
+import { formatMoney, toFaDigits } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 import { employees, STATUS_LABELS, TYPE_LABELS } from "./sample-data"
 
 /** نمونه‌ی صفحه‌ی جزئیات: نمایش فقط‌خواندنی با فهرست برچسب/مقدار. */

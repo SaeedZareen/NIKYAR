@@ -190,7 +190,7 @@ def test_user_manager_cannot_take_over_a_superuser(client_for, make_user, admin)
     c = client_for(manager)
     assert c.get(f"/api/auth/users/{admin.pk}/").status_code == 200
     r = c.patch(f"/api/auth/users/{admin.pk}/", {"password": "Taken-Over-1"}, format="json")
-    assert r.status_code == 400 and r.json()["detail"] == "فقط مدیر کل می‌تواند حساب مدیر کل را تغییر دهد."
+    assert r.status_code == 400 and r.json()["detail"] == "فقط مدیر سامانه می‌تواند حساب مدیر سامانه را تغییر دهد."
     assert c.post(f"/api/auth/users/{admin.pk}/end-sessions/").status_code == 400
     other = make_user("plain")
     assert c.patch(f"/api/auth/users/{other.pk}/", {"first_name": "تازه"}, format="json").status_code == 200

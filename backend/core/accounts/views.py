@@ -1,4 +1,5 @@
 import uuid
+from contextlib import suppress
 
 from django.contrib.auth import authenticate, logout, password_validation, update_session_auth_hash
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -48,7 +49,7 @@ from .serializers import (
 
 class ChallengeSerializer(serializers.Serializer):
     token = serializers.UUIDField(help_text="شناسه‌ی این درخواست کد")
-    mobile = serializers.CharField(help_text="موبایل پوشیده، مثل ۰۹۱۲***۲۳۳؛ خالی در بازیابی برای نام کاربری ناشناخته")
+    mobile = serializers.CharField(help_text="موبایل پوشیده، مثل ۰۹۱۲***۲۳۳؛ در بازیابی گذرواژه همیشه خالی است تا وجود حساب لو نرود")
 
 
 class LoginThrottle(SimpleRateThrottle):
@@ -125,10 +126,10 @@ class SessionView(APIView):
         username = s.validated_data["username"]
         account = User.objects.filter(username=username, is_active=True).first()
         if account and (until := security.locked_until(account)):
-            # حتی با گذرواژه‌ی درست؛ تا پایان قفل یا بازکردن آن به دست راهبر
+            # حتی با گذرواژه‌ی درست؛ تا پایان قفل یا بازکردن آن به دست مدیر سامانه
             FailedLoginThrottle.record_failure(request)
             record(request, AuditLog.Action.LOGIN_FAILED, label=username)
-            raise BusinessError(f"حساب شما پس از چند تلاش ناموفق تا {jalali_datetime(until)} قفل است. برای بازکردن زودتر به راهبر سامانه خبر دهید.")
+            raise BusinessError(f"حساب شما پس از چند تلاش ناموفق تا {jalali_datetime(until)} قفل است. برای بازکردن زودتر به مدیر سامانه خبر دهید.")
         user = authenticate(request, username=username, password=s.validated_data["password"])
         if user is None:
             FailedLoginThrottle.record_failure(request)
@@ -210,7 +211,8 @@ class ResetConfirmSerializer(serializers.Serializer):
 class PasswordResetView(APIView):
     """
     «فراموشی گذرواژه» با کد پیامکی (اگر در «سامانه و امنیت» روشن و درگاه پیامک تنظیم باشد). POST نام کاربری ← کد به
-    موبایل ثبت‌شده؛ پاسخ برای نام کاربری نادرست هم همان است تا وجود حساب‌ها لو نرود. PUT کد و گذرواژه‌ی تازه.
+    موبایل ثبت‌شده؛ پاسخ در هر حالت یکسان است (موبایل همیشه خالی، حتی اگر پیامک کد نرسد) تا وجود حساب‌ها لو نرود.
+    PUT کد و گذرواژه‌ی تازه.
     """
 
     permission_classes = [permissions.AllowAny]
@@ -221,7 +223,7 @@ class PasswordResetView(APIView):
     def check(self, request):
         SessionAuthentication().enforce_csrf(request)
         if not challenges.reset_available():
-            raise BusinessError("بازیابی گذرواژه با پیامک در این سامانه خاموش است؛ به راهبر سامانه خبر دهید.")
+            raise BusinessError("بازیابی گذرواژه با پیامک در این سامانه خاموش است؛ به مدیر سامانه خبر دهید.")
 
     @extend_schema(request=ResetRequestSerializer, responses=ChallengeSerializer)
     def post(self, request):
@@ -229,10 +231,12 @@ class PasswordResetView(APIView):
         s = ResetRequestSerializer(data=request.data)
         s.is_valid(raise_exception=True)
         user = User.objects.filter(username=s.validated_data["username"], is_active=True, auth_source=User.AuthSource.LOCAL).exclude(mobile="").first()
-        if user is None:
-            return Response({"token": uuid.uuid4(), "mobile": ""})
-        challenge = challenges.start(user, LoginChallenge.Purpose.RESET)
-        return Response({"token": challenge.token, "mobile": challenges.masked(user.mobile)})
+        token = uuid.uuid4()
+        if user is not None:
+            # نرسیدن پیامک هم پاسخ را عوض نمی‌کند؛ وگرنه وجود حساب از خطا فهمیده می‌شود.
+            with suppress(BusinessError):
+                token = challenges.start(user, LoginChallenge.Purpose.RESET).token
+        return Response({"token": token, "mobile": ""})
 
     @extend_schema(request=ResetConfirmSerializer, responses={204: None})
     @transaction.atomic
@@ -468,9 +472,9 @@ class UserViewSet(AuditedModelViewSet):
 
     def get_object(self):
         user = super().get_object()
-        # راهبر کاربران (بی مدیر کل بودن) با تغییر گذرواژه‌ی مدیر کل یا بستن ورودهایش اختیار او را نمی‌گیرد
+        # مدیر کاربران (بدون مدیر سامانه بودن) با تغییر گذرواژه‌ی مدیر سامانه یا بستن ورودهایش اختیار او را نمی‌گیرد
         if self.action != "retrieve" and user.is_superuser and not self.request.user.is_superuser:
-            raise BusinessError("فقط مدیر کل می‌تواند حساب مدیر کل را تغییر دهد.")
+            raise BusinessError("فقط مدیر سامانه می‌تواند حساب مدیر سامانه را تغییر دهد.")
         return user
 
     @extend_schema(request=None, responses={204: None})
