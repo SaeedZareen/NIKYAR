@@ -1,3 +1,20 @@
+# CI نیک‌یار — فعال از 2026-12-13 با تأیید سعید.
+# همه‌ی فرمان‌ها از README و package.json خود پروژه‌اند و در ممیزی A1 واقعاً
+# اجرا شده‌اند: pytest روی SQLite و PostgreSQL 16، ruff، makemigrations --check،
+# typecheck، oxlint، vitest. تست مرورگر پس از بسته‌ی اصلاحی ۱۲ (به‌روزرسانی تست‌های
+# کهنه، بودجه‌ی زمانی، بیلد تولید به‌جای Vite dev و ماتریس اندازه با پایگاه داده‌ی جدا)
+# محلی سبز شد؛ جاب e2e تا اولین اجرای سبز کامل در CI فقط گزارش می‌دهد.
+#
+# نکته‌های طراحی:
+# - venv باید در ریشه‌ی ریپو باشد، چون frontend/e2e/start-backend.mjs پایتون را از
+#   ../.venv/bin/python نسبت به backend پیدا می‌کند.
+# - oxlint فعلاً ۶۵ هشدار دارد ولی بدون خطا تمام می‌شود؛ تا پاک‌سازی آن‌ها
+#   --deny-warnings گذاشته نشده تا CI از روز اول قرمز نباشد.
+# - دو تست TestAlerts به فضای دیسک واقعی وابسته‌اند (نقص ایزوله‌سازی، یافته‌ی A1).
+#   دیسک رانرهای GitHub بزرگ است و آن دو تست آنجا سبز می‌شوند؛ CI این نقص خاص را
+#   نمی‌گیرد، اصلاحش (mock کردن فضای دیسک) بسته‌ی جداگانه‌ای است.
+# - گذرواژه‌ی PostgreSQL زیر فقط برای سرویس موقت CI است، راز واقعی نیست.
+
 name: CI
 
 on:
@@ -17,25 +34,25 @@ jobs:
     name: Backend (SQLite)
     runs-on: ubuntu-latest
     steps:
-		■  uses: actions/checkout@v4
-		■  uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
-		■  name: Install dependencies
+      - name: Install dependencies
         run: |
           python -m venv .venv
           .venv/bin/pip install -r backend/requirements-dev.txt
-		■  name: Ruff (lint + format)
+      - name: Ruff (lint + format)
         working-directory: backend
         run: |
           ../.venv/bin/ruff check .
           ../.venv/bin/ruff format --check .
-		■  name: Migration drift check
+      - name: Migration drift check
         working-directory: backend
         run: ../.venv/bin/python manage.py makemigrations --check --dry-run
-		■  name: Pytest (SQLite)
+      - name: Pytest (SQLite)
         working-directory: backend
         run: ../.venv/bin/python -m pytest
 
@@ -50,7 +67,7 @@ jobs:
           POSTGRES_USER: nikyar
           POSTGRES_PASSWORD: nikyar-ci-only
         ports:
-			•  5432:5432
+          - 5432:5432
         options: >-
           --health-cmd pg_isready
           --health-interval 5s
@@ -64,17 +81,17 @@ jobs:
       NIKYAR_DB_HOST: 127.0.0.1
       NIKYAR_DB_PORT: "5432"
     steps:
-		■  uses: actions/checkout@v4
-		■  uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
-		■  name: Install dependencies
+      - name: Install dependencies
         run: |
           python -m venv .venv
           .venv/bin/pip install -r backend/requirements-dev.txt
-		■  name: Pytest (PostgreSQL)
+      - name: Pytest (PostgreSQL)
         working-directory: backend
         run: ../.venv/bin/python -m pytest
 
@@ -85,17 +102,17 @@ jobs:
       run:
         working-directory: frontend
     steps:
-		■  uses: actions/checkout@v4
-		■  uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-		■  run: npm ci
-		■  run: npm run typecheck
-		■  run: npm run lint
-		■  run: npm test
-		■  run: npm run build
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
 
   e2e:
     name: Browser tests (Playwright, ${{ matrix.project }})
@@ -109,33 +126,33 @@ jobs:
       matrix:
         project: [laptop, desktop, mobile, restore]
     steps:
-		■  uses: actions/checkout@v4
-		■  uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
-		■  uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-		■  name: Install backend dependencies (venv at repo root, e2e expects it there)
+      - name: Install backend dependencies (venv at repo root, e2e expects it there)
         run: |
           python -m venv .venv
           .venv/bin/pip install -r backend/requirements-dev.txt
-		■  name: Install frontend dependencies
+      - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
-		■  name: Install Chromium
+      - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-		■  name: Playwright tests
+      - name: Playwright tests
         working-directory: frontend
         env:
           E2E_PROJECT: ${{ matrix.project }}
         run: npm run e2e
-		■  name: Upload results and traces
+      - name: Upload results and traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -149,33 +166,33 @@ jobs:
     # بیلد تولید با serve.py و CSP واقعی؛ ثبت درخواست و تأیید مدیر سرتاسری.
     # این جاب continue-on-error ندارد: قرمزی‌اش یعنی قلب محصول روی نمونه‌ی مشتری مرده است.
     steps:
-		■  uses: actions/checkout@v4
-		■  uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
-		■  uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-		■  name: Install backend dependencies (venv at repo root)
+      - name: Install backend dependencies (venv at repo root)
         run: |
           python -m venv .venv
           .venv/bin/pip install -r backend/requirements-dev.txt
-		■  name: Install frontend dependencies and build
+      - name: Install frontend dependencies and build
         working-directory: frontend
         run: |
           npm ci
           npm run build
-		■  name: Install Chromium
+      - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-		■  name: Production smoke test
+      - name: Production smoke test
         working-directory: frontend
         run: npm run e2e:production
-		■  name: Upload traces on failure
+      - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
