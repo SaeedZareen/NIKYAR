@@ -33,7 +33,7 @@ echo [1/4] Python environment and backend packages...
 if exist ".venv\Scripts\python.exe" call :check_venv
 if not exist ".venv\Scripts\python.exe" "%PY%" -m venv .venv || goto :fail
 .venv\Scripts\python -m pip install --upgrade pip -q || goto :fail
-.venv\Scripts\python -m pip install --prefer-binary -r backend\requirements.txt -q || goto :fail
+.venv\Scripts\python -m pip install --prefer-binary -r backend\requirements-lock.txt -q || goto :fail
 
 echo [2/4] Frontend packages...
 pushd frontend

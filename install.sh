@@ -20,7 +20,7 @@ command -v npm >/dev/null 2>&1 || { echo "[ERROR] Node.js 22 or newer is require
 echo "[1/4] Python packages ($PYTHON)..."
 [ -x .venv/bin/python ] || "$PYTHON" -m venv .venv
 .venv/bin/python -m pip install -q --upgrade pip
-.venv/bin/python -m pip install -q -r backend/requirements.txt
+.venv/bin/python -m pip install -q -r backend/requirements-lock.txt
 
 echo "[2/4] User interface packages..."
 (cd frontend && npm ci --no-audit --no-fund --silent)

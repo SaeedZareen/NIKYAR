@@ -2,7 +2,7 @@ import * as React from "react"
 import { Camera, Mic, Upload, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { allowedLabels, allowedTypes, type StoredFile } from "@/lib/files"
+import { allowedSummary, allowedTypes, type StoredFile } from "@/lib/files"
 import { formatFileSize, toFaDigits } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { FileIcon } from "./file-icon"
@@ -92,7 +92,7 @@ export function FileDropzone({ id, multiple, imagesOnly, extensions, camera, rec
           </Button>
         )}
         <p id={hintId} className="text-2xs text-muted-foreground">
-          {policy ? `${allowedLabels(allowed)} · حداکثر ${formatFileSize(policy.max_size)}` : " "}
+          {policy ? `${allowedSummary(allowed)} · حداکثر ${formatFileSize(policy.max_size)}` : " "}
         </p>
         <input
           ref={input}

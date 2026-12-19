@@ -63,7 +63,7 @@ def _send(challenge: LoginChallenge) -> None:
 
 def start(user: User, purpose: str) -> LoginChallenge:
     if not user.mobile:
-        raise BusinessError("برای این کار موبایل شما باید در حسابتان ثبت شده باشد؛ به راهبر سامانه خبر دهید.")
+        raise BusinessError("برای این کار موبایل شما باید در حسابتان ثبت شده باشد؛ به مدیر سامانه خبر دهید.")
     LoginChallenge.objects.filter(user=user, purpose=purpose, used=False).update(used=True)
     challenge = LoginChallenge(user=user, purpose=purpose, code_hash="", expires_at=timezone.now(), last_sent_at=timezone.now())
     _send(challenge)

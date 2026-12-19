@@ -13,7 +13,8 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type Draft = Schemas["Request"]
 type Startable = Schemas["StartableProcess"]

@@ -9,7 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Spinner } from "@/components/ui/spinner"
 import { api, errorMessage, unwrap } from "@/lib/api/client"
-import { formatDateTime, formatNumber, toFaDigits } from "@/lib/format"
+import { formatNumber, toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import type { FieldTypeSpec } from "./designer-model"
 import { diffDefinitions, isEmptyDiff, type Change } from "./version-diff"
 

@@ -29,7 +29,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { api, unwrap } from "@/lib/api/client"
 import type { StoredFile } from "@/lib/files"
-import { formatDate, formatNumber, toFaDigits } from "@/lib/format"
+import { formatNumber, toFaDigits } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 import { employees, UNIT_NAMES } from "./sample-data"
 
 const chartData = UNIT_NAMES.map((unit) => ({ unit, count: employees.filter((e) => e.unit === unit && e.status === "active").length }))

@@ -3,7 +3,7 @@ import type * as React from "react"
 import { useRouteError } from "react-router"
 import { ShieldOff } from "lucide-react"
 import { useAuth } from "@/app/auth"
-import { isAllowed, type Access } from "@/app/navigation"
+import { isAllowed, type Access } from "@/app/access"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { PageHeader } from "@/components/layout/page-header"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -63,6 +63,24 @@ export function RequireAccess({ access, children }: { access: Access; children: 
   const { user, can } = useAuth()
   const allowed = isAllowed(access, user, can)
   if (allowed) return children
+  // مدیر سامانه از خودش نقش نمی‌خواهد: این بخش‌ها به داده‌ی حساب خودش وابسته‌اند
+  // (مثل پرونده‌ی پرسنلی یا ثبت فرم) و برای او موردی ثبت نشده است (بسته‌ی اصلاحی ۱۷).
+  if (user?.is_superuser) {
+    return (
+      <>
+        <PageHeader title="موردی برای نمایش نیست" />
+        <Empty className="border border-dashed">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <ShieldOff />
+            </EmptyMedia>
+            <EmptyTitle>برای حساب شما در این بخش موردی ثبت نشده است.</EmptyTitle>
+            <EmptyDescription>این بخش به داده‌ی حساب خودتان وابسته است؛ از منو بخش دیگری را انتخاب کنید.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </>
+    )
+  }
   return (
     <>
       <PageHeader title="دسترسی ندارید" />
@@ -72,7 +90,7 @@ export function RequireAccess({ access, children }: { access: Access; children: 
             <ShieldOff />
           </EmptyMedia>
           <EmptyTitle>برای مشاهده‌ی این بخش مجوز ندارید.</EmptyTitle>
-          <EmptyDescription>اگر به این بخش نیاز دارید، از راهبر سامانه بخواهید نقش مناسب را به شما بدهد.</EmptyDescription>
+          <EmptyDescription>اگر به این بخش نیاز دارید، از مدیر سامانه بخواهید نقش مناسب را به شما بدهد.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     </>

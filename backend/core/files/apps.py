@@ -15,3 +15,8 @@ class FilesConfig(AppConfig):
             serializer="core.files.sections.FileSettings",
         ),
     ]
+
+    def ready(self):
+        from . import references
+
+        references.register()

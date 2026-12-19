@@ -149,7 +149,7 @@ class AssignmentViewSet(AuditedModelViewSet):
             label=f"تلاش ناموفق برای تغییر سمت خود: {self.request.user}",
             changes={"assignment": {"label": "انتصاب", "old": "", "new": "تلاش برای انتصاب یا تغییر سمت خود رد شد"}},
         )
-        raise BusinessError("نمی‌توانید خودتان را منصوب کنید یا سمت خودتان را تغییر دهید؛ این کار با مدیر کل یا راهبر دیگری است.")
+        raise BusinessError("نمی‌توانید خودتان را منصوب کنید یا سمت خودتان را تغییر دهید؛ این کار با مدیر سامانه یا مدیر دیگری است.")
 
     def create(self, request, *args, **kwargs):
         self._guard_self(request.data.get("user") if isinstance(request.data, dict) else None)

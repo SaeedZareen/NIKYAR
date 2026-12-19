@@ -1,6 +1,7 @@
 import { Section } from "@/components/layout/section"
 import type { Schemas } from "@/lib/api/client"
-import { formatDateTime, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 /** تاریخچه‌ی درخواست: شروع، تصمیم هر مرحله با انجام‌دهنده و یادداشت، انتظار، پایان مهلت، پایان یا لغو. */
 export function History({ rows }: { rows: Schemas["TaskEvent"][] }) {

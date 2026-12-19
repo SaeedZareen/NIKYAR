@@ -15,7 +15,7 @@ from core.kernel.api import BusinessError
 from core.kernel.validators import fa_digits
 from core.settings.service import read as read_settings
 
-from .models import StoredFile
+from .models import FileReference, StoredFile
 from .types import FILE_TYPES, content_matches, extension_of
 
 UNCLAIMED_LIFETIME = timedelta(hours=24)
@@ -67,7 +67,7 @@ def store(upload: UploadedFile, user, allowed: tuple[str, ...] | None = None, or
 
 def claim(file_id, *, user=None, public: bool = False, extensions: tuple[str, ...] | None = None, field: str = "file") -> StoredFile:
     """
-    فایل موقت را برای یک رکورد تصاحب می‌کند. فقط بارگذارنده (یا مدیر کل) می‌تواند فایلش را به رکوردی وصل کند؛
+    فایل موقت را برای یک رکورد تصاحب می‌کند. فقط بارگذارنده (یا مدیر سامانه) می‌تواند فایلش را به رکوردی وصل کند؛
     دانستن شناسه‌ی فایل دیگری راه تصاحب آن نیست. user=None یعنی فراخوانی سیستمی (نصب فرایند آماده).
     """
     stored = StoredFile.objects.filter(pk=file_id).first()
@@ -97,22 +97,51 @@ def duplicate(stored: StoredFile, user) -> StoredFile:
 
 
 def referenced(file_id) -> bool:
-    """آیا رکوردی هنوز به این فایل ارجاع می‌دهد؟ (کلید خارجی یا شناسه در داده‌ی JSON)"""
+    """
+    آیا رکوردی هنوز واقعاً به این فایل ارجاع می‌دهد؟ جدول ارجاع (references.py) با یک پرس‌وجوی
+    ایندکس‌دار؛ اشاره‌ی متنی شناسه در یادداشت یا سوابق تغییرات ارجاع نیست (بسته‌ی ۱۳ و ۱۵).
+    """
+    return FileReference.objects.filter(file_id=file_id).exists()
+
+
+def _scan_referenced(file_id) -> bool:
+    """راستی‌آزمایی پویشی ارجاع؛ فقط پیش از حذف یتیم قدیمی، تا داده‌ی bulk بی‌هم‌سان‌سازی فایل را از دست ندهد."""
     from django.apps import apps
     from django.db import models
-    from django.db.models import TextField
-    from django.db.models.functions import Cast
+
+    from . import references
 
     for model in apps.get_models():
         for field in model._meta.get_fields():
-            if isinstance(field, models.ForeignKey) and field.related_model is StoredFile:
-                if model.objects.filter(**{f"{field.name}_id": file_id}).exists():
-                    return True
-            elif (
-                isinstance(field, models.JSONField)
-                and model.objects.annotate(_text=Cast(field.name, TextField())).filter(_text__icontains=str(file_id)).exists()
-            ):
+            if isinstance(field, models.ForeignKey) and field.related_model is StoredFile and model.objects.filter(**{f"{field.name}_id": file_id}).exists():
                 return True
+    try:
+        from core.forms.models import Submission
+        from core.workflow.models import Request
+
+        if references.definition_references(file_id):
+            return True
+        if references.submission_references(Submission.objects.all(), file_id):
+            return True
+        if references.request_references(Request.objects.all(), file_id):
+            return True
+        if references.settings_references(file_id):
+            return True
+    except Exception:
+        return True  # سنجش ارجاع که شکست بخورد، فایل نگه داشته می‌شود؛ حذف اشتباه برگشت ندارد
+    # صاحب‌های JSON ماژول‌ها از اعلام خودشان (nikyar_file_owners)؛ هسته ماژول را import نمی‌کند (بسته‌ی ۱۶).
+    from core.kernel.registry import file_owners
+
+    try:
+        for spec in file_owners():
+            if not spec.json_field:
+                continue
+            model = apps.get_model(spec.model)
+            definitions = references.extra_definitions(spec.custom_fields_code) if spec.custom_fields_code else []
+            if references.extra_references(model.objects.all(), file_id, definitions=definitions, field=spec.json_field):
+                return True
+    except Exception:
+        return True
     return False
 
 
@@ -124,11 +153,23 @@ def release(file_id) -> None:
             stored.delete()
 
 
+CLAIMED_ORPHAN_LIFETIME = timedelta(days=30)
+
+
 def cleanup(now=None) -> int:
-    """حذف فایل‌های تصاحب‌نشده‌ی قدیمی‌تر از ۲۴ ساعت."""
-    stale = StoredFile.objects.filter(claimed=False, uploaded_at__lt=(now or timezone.now()) - UNCLAIMED_LIFETIME)
+    """
+    حذف فایل‌های تصاحب‌نشده‌ی قدیمی‌تر از ۲۴ ساعت و فایل تصاحب‌شده‌ی بی‌ارجاع قدیمی‌تر از ۳۰ روز
+    (یتیم ماندگار DB-02). پیش از حذف یتیم، ارجاع با پویش واقعی هم راستی‌آزمایی می‌شود.
+    """
+    now = now or timezone.now()
     count = 0
-    for stored in stale:
+    for stored in StoredFile.objects.filter(claimed=False, uploaded_at__lt=now - UNCLAIMED_LIFETIME):
+        stored.delete()
+        count += 1
+    orphans = StoredFile.objects.filter(claimed=True, uploaded_at__lt=now - CLAIMED_ORPHAN_LIFETIME).exclude(pk__in=FileReference.objects.values("file_id"))
+    for stored in orphans:
+        if _scan_referenced(stored.pk):
+            continue
         stored.delete()
         count += 1
     return count

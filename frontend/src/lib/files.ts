@@ -1,7 +1,7 @@
 // بارگذاری فایل با نوار پیشرفت و امکان لغو (fetch پیشرفت ارسال را گزارش نمی‌کند؛ XMLHttpRequest می‌کند).
 import { useQuery } from "@tanstack/react-query"
 import { api, ApiError, csrfToken, unwrap, type Schemas } from "@/lib/api/client"
-import { formatFileSize } from "@/lib/format"
+import { formatFileSize, formatNumber } from "@/lib/format"
 
 export type StoredFile = Schemas["StoredFile"]
 type FilePolicy = Schemas["FilePolicy"]
@@ -48,6 +48,13 @@ export function checkFile(file: File, policy: FilePolicy, imagesOnly = false, ex
 
 export function allowedLabels(types: FilePolicy["types"]) {
   return [...new Set(types.map((t) => t.label))].join("، ")
+}
+
+/** خلاصه‌ی کوتاه قالب‌های مجاز برای راهنمای زیر ناحیه‌ی بارگذاری؛ فهرست کامل در پیام خطاست. */
+export function allowedSummary(types: FilePolicy["types"]) {
+  const labels = [...new Set(types.map((t) => t.label))]
+  if (labels.length <= 4) return labels.join("، ")
+  return `${labels.slice(0, 4).join("، ")} و ${formatNumber(labels.length - 4)} نوع دیگر`
 }
 
 export function uploadFile(

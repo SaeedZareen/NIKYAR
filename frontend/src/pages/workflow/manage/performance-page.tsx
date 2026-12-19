@@ -14,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatNumber, parseJalali, toFaDigits, toJalaliString } from "@/lib/format"
+import { formatNumber, toFaDigits } from "@/lib/format"
+import { parseJalali, toJalaliString } from "@/lib/jalali"
 
 type Report = Schemas["PerformanceReport"]
 type Step = Schemas["PerformanceStep"]

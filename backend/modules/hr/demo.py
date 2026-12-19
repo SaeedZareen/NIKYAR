@@ -1,4 +1,4 @@
-"""پرونده‌های نمونه برای کاربران نمونه (seed_demo؛ فقط نصب تازه)."""
+"""پرونده‌های نمونه برای کاربران نمونه و فعال‌سازی «مرخصی روزانه» (seed_demo؛ فقط نصب تازه)."""
 
 import jdatetime
 
@@ -60,3 +60,11 @@ def seed():
         if user:
             user.roles.add(roles[key])
     SettingsValue.objects.update_or_create(section="hr-roles", defaults={"values": {k: r.pk for k, r in roles.items() if r}})
+    # نسخه‌ی نمایشی خالی شروع نمی‌شود: «مرخصی روزانه» از اول فعال است تا سفر اصلی
+    # (ثبت کارمند تا کارتابل مدیر) بی‌درنگ دیده شود؛ بقیه‌ی فرایندهای آماده با یک کلیک فعال می‌شوند.
+    admin = User.objects.filter(username="admin", is_superuser=True).first()
+    if admin is not None:
+        from core.workflow import ready
+
+        if "hr-leave" in ready.available():
+            ready.install("hr-leave", admin)

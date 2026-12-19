@@ -3,6 +3,7 @@
 from django.db import models, transaction
 from rest_framework import viewsets
 
+from .masking import mask_changes, mask_object_repr
 from .models import AuditLog
 
 
@@ -46,14 +47,17 @@ def diff(before: dict, after: dict) -> dict:
 
 def record(request, action: str, instance: models.Model | None = None, changes: dict | None = None, user=None, label: str = ""):
     user = user if user is not None else (request.user if request and request.user.is_authenticated else None)
+    model_label = instance._meta.label_lower if instance is not None else ""
+    # داده‌ی حساس (شبا، حساب، کارت، کد ملی و مانند آن) در هیچ مسیری کامل وارد سابقه نمی‌شود؛
+    # پوشاندن در همین مرز ثبت است تا تغییرهای دستی و عکس لحظه‌ای هر دو پوشش داده شوند.
     AuditLog.objects.create(
         user=user,
         action=action,
-        model=instance._meta.label_lower if instance is not None else "",
+        model=model_label,
         model_label=str(instance._meta.verbose_name) if instance is not None else "",
         object_id=str(instance.pk) if instance is not None else "",
-        object_repr=(str(instance) if instance is not None else label)[:255],
-        changes=changes or {},
+        object_repr=mask_object_repr(model_label, instance, str(instance) if instance is not None else label)[:255],
+        changes=mask_changes(model_label, changes),
         ip=client_ip(request),
     )
 

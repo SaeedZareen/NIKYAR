@@ -7,7 +7,8 @@ import { Section } from "@/components/layout/section"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type Device = Schemas["Device"]
 const KEY = ["session", "devices"]

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test"
-import { collectErrors, confirmReview, expectAccessible } from "./helpers"
+import { collectErrors, confirmReview, expectAccessible, loginWithTemporaryPassword } from "./helpers"
 
 async function call(page: Page, method: string, url: string, body?: unknown) {
   return page.evaluate(
@@ -18,11 +18,7 @@ const PASSWORD = "First-Pass-123"
 async function signIn(browser: Browser, info: TestInfo, username: string) {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...(info.project.use.viewport ? { viewport: info.project.use.viewport } : {}) })
   const page = await context.newPage()
-  await page.goto("/login")
-  await page.getByLabel("نام کاربری", { exact: true }).fill(username)
-  await page.getByLabel("گذرواژه", { exact: true }).fill(PASSWORD)
-  await page.getByRole("button", { name: "ورود" }).click()
-  await expect(page.getByRole("heading", { level: 1, name: "پیشخوان" })).toBeVisible()
+  await loginWithTemporaryPassword(page, username, PASSWORD)
   return page
 }
 
@@ -54,7 +50,7 @@ test.describe("درخواست جدید", () => {
     const title = `درخواست آزمون ${info.project.name} ${Date.now()}`
     await publishedProcess(page, title)
     const username = unique("rq")
-    await call(page, "POST", "/api/auth/users/", { username, first_name: "رضا", last_name: `همکار ${info.project.name}`, gender: "male", must_change_password: false, password: "First-Pass-123" })
+    await call(page, "POST", "/api/auth/users/", { username, first_name: "رضا", last_name: `همکار ${info.project.name}`, gender: "male", password: "First-Pass-123" })
     const colleague = `رضا همکار ${info.project.name}`
 
     await page.goto("/requests/new")
@@ -62,7 +58,7 @@ test.describe("درخواست جدید", () => {
     await page.getByRole("link", { name: title }).click()
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible()
 
-    // ثبت به نام دیگری (مدیر کل اجازه دارد)
+    // ثبت به نام دیگری (مدیر سامانه اجازه دارد)
     const behalf = page.getByRole("region", { name: "ثبت‌کننده" })
     await behalf.getByRole("combobox").click()
     await page.getByPlaceholder("نام، نام کاربری یا موبایل").fill(username)
@@ -118,7 +114,7 @@ test.describe("درخواست جدید", () => {
     const title = `پیگیری ${info.project.name} ${Date.now()}`
     await admin.goto("/requests")
     const username = unique("tr")
-    await call(admin, "POST", "/api/auth/users/", { username, first_name: "مینا", last_name: "پیگیر", gender: "female", must_change_password: false, password: PASSWORD })
+    await call(admin, "POST", "/api/auth/users/", { username, first_name: "مینا", last_name: "پیگیر", gender: "female", password: PASSWORD })
     const form = await call(admin, "POST", "/api/forms/", { code: unique("tr"), title: `فرم ${title}`, fill_by_everyone: true })
     await call(admin, "PATCH", `/api/forms/versions/${form.draft_version}/`, { definition: { sections: [{ id: "s", fields: [{ id: "subject", type: "text", label: "موضوع" }] }] } })
     await call(admin, "POST", `/api/forms/versions/${form.draft_version}/publish/`)

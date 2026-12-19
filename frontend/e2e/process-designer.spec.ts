@@ -94,9 +94,11 @@ test.describe("فرایندساز", () => {
     await panel.getByLabel("صبر تا", { exact: true }).click()
     await page.getByRole("option", { name: "گذشتن چند روز یا ساعت کاری" }).click()
     await expect(page.getByText(/ذخیره شد/)).toBeVisible()
-    // تنها ایراد باقی، وصل نبودن مسیر خروجی است؛ زمان رویداد «wait_until» و ویژگی wait در فایل
+    // دو ایراد باقی است: مسیر خروجی زمان‌بندی وصل نیست و «شروع» حالا دو مسیر خروجی دارد
+    // (راهنمای فارسی مسیر برگشت مستقیم، بسته‌ی اصلاحی ۸)؛ زمان رویداد «wait_until» و ویژگی wait در فایل
     await expect(problems).toContainText("هیچ مسیری بیرون نمی‌رود")
-    await expect(problems).toContainText("۱ ایراد")
+    await expect(problems).toContainText("بیش از یک مسیر خروجی دارد")
+    await expect(problems).toContainText("۲ ایراد")
     const version = await call(page, "GET", `/api/workflow/versions/${process.draft_version}/`)
     expect(version.bpmn).toContain("wait_until")
     expect(version.bpmn).toContain('name="wait"')

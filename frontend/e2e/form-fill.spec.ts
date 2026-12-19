@@ -457,7 +457,7 @@ test.describe("پر کردن فرم", () => {
     await page.goto(`/forms/${id}/fill`)
     const steps = page.getByRole("navigation", { name: "مراحل فرم" })
     await expect(steps).toContainText("مرحله‌ی ۱ از ۲")
-    await expect(page.getByLabel("شرح درخواست", { exact: true })).toHaveCount(0)
+    await expect(page.getByRole("textbox", { name: "شرح درخواست" })).toHaveCount(0)
     // مرحله‌ی بعد تا پر شدن فیلد الزامی این مرحله نمی‌رود
     await page.getByRole("button", { name: "مرحله‌ی بعد" }).click()
     await expect(page.getByText("تکمیل «نام متقاضی» الزامی است.")).toBeVisible()

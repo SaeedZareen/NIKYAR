@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { toJalaliString } from "@/lib/format"
+import { toJalaliString } from "@/lib/jalali"
 import { schemas } from "@/lib/validators"
 
 export type Unit = Schemas["OrgUnit"]

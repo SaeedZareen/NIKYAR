@@ -22,6 +22,7 @@ import { useFileInfo, type StoredFile } from "@/lib/files"
 import { cn } from "@/lib/utils"
 import { optionColumnsClass } from "./definition"
 import { asList, common, str, type FieldProps } from "./field-props"
+import { submitterDisplayValues } from "./submitter-values"
 
 // نوع‌های 3.3b: داده‌های سامانه (فهرست پایه، کاربر، واحد، سمت)، استان و شهر، مشخصات ثبت‌کننده، پیوست و امضا.
 
@@ -224,11 +225,15 @@ export function RegionField(p: FieldProps) {
 
 const SUBMITTER_LABELS: Record<string, string> = { name: "نام", username: "نام کاربری", unit: "واحد", position: "سمت", mobile: "موبایل", email: "ایمیل" }
 
-/** مشخصات ثبت‌کننده: فقط‌خواندنی از کاربر جاری؛ سرور هنگام ثبت نهایی همین‌ها را ذخیره می‌کند. */
+/**
+ * مشخصات ثبت‌کننده: هنگام پر کردن از کاربر جاری پیش‌نمایش می‌شود و سرور هنگام ثبت نهایی ذخیره‌اش می‌کند؛
+ * در مشاهده و کارتابل (مقدار ذخیره‌شده در فرم هست) همان درخواست‌دهنده دیده می‌شود، نه بیننده‌ی جاری.
+ */
 export function SubmitterField(p: FieldProps) {
   const { user } = useAuth()
+  const stored = useWatch({ control: p.control, name: p.field.id }) as Record<string, string> | undefined
   const items = (p.field.props?.items as string[] | undefined) ?? ["name", "unit", "position"]
-  const values: Record<string, string | undefined> = {
+  const current: Record<string, string | undefined> = {
     name: user?.full_name,
     username: user?.username,
     unit: user?.assignment?.unit,
@@ -236,8 +241,15 @@ export function SubmitterField(p: FieldProps) {
     mobile: user?.mobile,
     email: user?.email,
   }
+  const values = submitterDisplayValues(items, stored && typeof stored === "object" ? stored : undefined, current)
+  const saved = stored && typeof stored === "object" && Object.values(stored).some(Boolean)
   return (
-    <StaticField label={p.field.label ?? ""} className={p.className} layout={p.layout} hint="هنگام ثبت نهایی خودکار ذخیره می‌شود.">
+    <StaticField
+      label={p.field.label ?? ""}
+      className={p.className}
+      layout={p.layout}
+      hint={saved ? undefined : "هنگام ثبت نهایی خودکار ذخیره می‌شود."}
+    >
       <dl className="flex min-h-7 flex-wrap items-center gap-x-6 gap-y-1">
         {items.map((k) => (
           <div key={k} className="flex items-baseline gap-2">

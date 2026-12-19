@@ -8,6 +8,7 @@ import { REQUEST_TONES, REQUESTS_KEY } from "@/app/workflow"
 import { PageError, PageFallback } from "@/app/route-states"
 import { StaticField } from "@/components/form/form-field"
 import { FormGrid } from "@/components/form/form-grid"
+import { UnsavedChangesGuard } from "@/components/form/unsaved-changes-guard"
 import type { FormDefinition } from "@/components/form-renderer/definition"
 import { FormSummary } from "@/components/form-renderer/value-view"
 import { PageHeader } from "@/components/layout/page-header"
@@ -18,7 +19,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { ProcessCanvas } from "@/pages/workflow/design/process-canvas"
 import { ManageSection } from "@/pages/workflow/manage/manage-section"
 import { Discussion } from "@/pages/workflow/tasks/discussion"
@@ -40,6 +42,10 @@ function RequestView({ data, queryKey }: { data: Track; queryKey: unknown[] }) {
   const qc = useQueryClient()
   const { resolvedTheme } = useTheme()
   const [cancelling, setCancelling] = React.useState(false)
+  const unsaved = React.useRef(false)
+  const onMessageDirty = React.useCallback((dirty: boolean) => {
+    unsaved.current = dirty
+  }, [])
   const [reason, setReason] = React.useState("")
   const cancel = useMutation({
     mutationFn: () => unwrap(api.POST("/api/workflow/requests/{id}/cancel/", { params: { path: { id: data.id } }, body: { reason } })),
@@ -55,6 +61,7 @@ function RequestView({ data, queryKey }: { data: Track; queryKey: unknown[] }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <UnsavedChangesGuard when={unsaved} />
       <PageHeader
         title={title}
         breadcrumbs={[{ label: "درخواست‌های من", to: "/requests" }]}
@@ -110,7 +117,7 @@ function RequestView({ data, queryKey }: { data: Track; queryKey: unknown[] }) {
         <ProcessCanvas key={resolvedTheme} xml={data.bpmn} readOnly problems={{}} highlights={{ done: data.done, active: data.active }} label="نمودار درخواست" className="h-80" />
       </Section>
       <FormSummary definition={data.definition as FormDefinition} data={data.data} title="اطلاعات درخواست" submitted />
-      <Discussion requestId={data.id} />
+      <Discussion requestId={data.id} onDirtyChange={onMessageDirty} />
       <History rows={data.history} />
       <Dialog open={cancelling} onOpenChange={(o) => !cancel.isPending && setCancelling(o)}>
         <DialogContent>

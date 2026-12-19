@@ -22,7 +22,7 @@ class AccountsConfig(AppConfig):
         ),
         ReadyRole(
             name="مدیر سامانه",
-            description="راهبر سامانه: کاربران، نقش‌ها، تنظیمات، ساختار سازمانی، پشتیبان و سوابق؛ بدون مدیریت لایسنس.",
+            description="مدیریت کاربران، نقش‌ها، تنظیمات، ساختار سازمانی، پشتیبان و سوابق؛ بدون مدیریت لایسنس.",
             permissions=(
                 "accounts.users.view",
                 "accounts.users.manage",
@@ -60,7 +60,7 @@ class AccountsConfig(AppConfig):
         NotificationKind(
             code="accounts.password_changed",
             title="تغییر گذرواژه",
-            template="گذرواژه‌ی شما در {when} توسط {by} تغییر کرد. اگر این کار شما نبوده، به راهبر سامانه خبر دهید.",
+            template="گذرواژه‌ی شما در {when} توسط {by} تغییر کرد. اگر این کار شما نبوده، به مدیر سامانه خبر دهید.",
             placeholders={"when": ("زمان تغییر", "۱۴۰۵/۰۸/۱۶ ۱۰:۲۰"), "by": ("تغییردهنده", "خودتان")},
             channels=("sms", "email"),
         ),
@@ -75,7 +75,7 @@ class AccountsConfig(AppConfig):
         NotificationKind(
             code="accounts.reset_code",
             title="کد بازیابی گذرواژه",
-            template="کد بازیابی گذرواژه‌ی نیک‌یار: {code}\nاگر این درخواست از شما نبوده، به راهبر سامانه خبر دهید.",
+            template="کد بازیابی گذرواژه‌ی نیک‌یار: {code}\nاگر این درخواست از شما نبوده، به مدیر سامانه خبر دهید.",
             placeholders={"code": ("کد", "۴۸۲۹۱۶")},
             channels=("sms",),
             direct=True,
@@ -83,7 +83,7 @@ class AccountsConfig(AppConfig):
         NotificationKind(
             code="accounts.locked",
             title="قفل شدن حساب",
-            template="حساب شما پس از چند تلاش ناموفق ورود تا {until} قفل شد. اگر این تلاش‌ها کار شما نبوده، به راهبر سامانه خبر دهید.",
+            template="حساب شما پس از چند تلاش ناموفق ورود تا {until} قفل شد. اگر این تلاش‌ها کار شما نبوده، به مدیر سامانه خبر دهید.",
             placeholders={"until": ("پایان قفل", "۱۴۰۵/۰۸/۱۶ ۱۰:۳۵")},
             channels=("sms", "email"),
         ),

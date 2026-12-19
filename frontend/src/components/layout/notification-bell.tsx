@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, unwrap } from "@/lib/api/client"
-import { formatDateTime, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 
 const LATEST = 8

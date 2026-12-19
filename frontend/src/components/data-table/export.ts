@@ -9,6 +9,21 @@ export function csvCell(value: unknown): string {
 }
 
 /**
+ * نام فایل خروجی (بسته‌ی اصلاحی ۱۷): کرومیوم نام فارسی پیوند دانلود را گم می‌کند و «download» می‌دهد،
+ * پس نام لاتین است: بخش لاتین عنوان اگر باشد، وگرنه nikyar-export، با تاریخ و ساعت تا خروجی‌ها قاطی نشوند.
+ */
+export function csvFileName(fileName: string, now = new Date()): string {
+  const slug = fileName
+    .replace(/\.csv$/i, "")
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`
+  return `${slug || "nikyar-export"}-${stamp}.csv`
+}
+
+/**
  * خروجی CSV با BOM (اکسل فارسی را درست باز می‌کند).
  * ردیف‌های انتخاب‌شده اگر باشند، وگرنه همه‌ی ردیف‌های فیلترشده و مرتب‌شده.
  */
@@ -30,7 +45,10 @@ export function exportTableToCsv<TData extends RowData>(table: DataTableInstance
   ]
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" })
   const url = URL.createObjectURL(blob)
-  const a = Object.assign(document.createElement("a"), { href: url, download: `${fileName}.csv` })
+  // پیوند به سند وصل و آزادسازی نشانی با تأخیر است تا مرورگر نام فایل را گم نکند (دانلود بی‌نام).
+  const a = Object.assign(document.createElement("a"), { href: url, download: csvFileName(fileName) })
+  document.body.append(a)
   a.click()
-  URL.revokeObjectURL(url)
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

@@ -31,7 +31,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Spinner } from "@/components/ui/spinner"
 import { useMinWidth } from "@/hooks/use-mobile"
 import { api, ApiError, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, formatNumber, toFaDigits } from "@/lib/format"
+import { formatNumber, toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { Canvas } from "./canvas"
 import {
   addSection,

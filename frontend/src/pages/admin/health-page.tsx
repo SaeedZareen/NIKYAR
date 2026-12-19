@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type Health = Schemas["Health"]
 type Attempt = Schemas["UpdateAttempt"]
@@ -20,7 +21,7 @@ type Attempt = Schemas["UpdateAttempt"]
 type RecentError = Schemas["RecentError"] & { id: string }
 const RESULT_TONE = { ok: "success", rolled_back: "warning", failed: "destructive" } as const
 
-/** «سلامت سامانه»: فضای دیسک، پشتیبان، خطاها، لایسنس و به‌روزرسانی؛ هشدار هر مشکل را کار دوره‌ای به راهبران می‌فرستد. */
+/** «سلامت سامانه»: فضای دیسک، پشتیبان، خطاها، لایسنس و به‌روزرسانی؛ هشدار هر مشکل را کار دوره‌ای به مدیران سامانه می‌فرستد. */
 export default function HealthPage() {
   const { can } = useAuth()
   const health = useQuery({ queryKey: ["monitoring"], queryFn: () => unwrap(api.GET("/api/monitoring/")) })

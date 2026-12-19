@@ -3,7 +3,8 @@
 // اعتبارسنج مفسری است و در زمان اجرا تابع نمی‌سازد (eval ندارد) تا زیر CSP تولید
 // (script-src 'self' بدون unsafe-eval) هم کار کند؛ کامپایل زمان‌اجرای طرح آنجا بی‌صدا می‌مرد.
 import type { FieldErrors, Resolver } from "react-hook-form"
-import { parseJalali, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { parseJalali } from "@/lib/jalali"
 import {
   isValidCardNumber,
   isValidEmail,

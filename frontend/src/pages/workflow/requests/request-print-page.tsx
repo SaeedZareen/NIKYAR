@@ -6,7 +6,8 @@ import { FormSummary } from "@/components/form-renderer/value-view"
 import { PrintHeader, PrintSheet } from "@/components/print-sheet"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
 import { fileUrl } from "@/lib/files"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 /** برگه‌ی چاپ درخواست (A4، بی پوسته‌ی برنامه): سربرگ سازمان، اطلاعات درخواست، و تأییدها با امضای «حساب من» هر تأییدکننده. */
 export default function RequestPrintPage() {

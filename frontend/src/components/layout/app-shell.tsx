@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Outlet, useLocation, useNavigationType } from "react-router"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { AppHeader } from "./app-header"
 import { AppSidebar } from "./app-sidebar"
 import { LicenseBanner } from "./license-banner"
@@ -34,6 +35,7 @@ export function AppShell() {
   }, [pathname, navigationType])
 
   return (
+    <TooltipProvider delayDuration={400}>
     <div className="[--header-height:2.75rem]">
       <a
         href="#main"
@@ -56,5 +58,6 @@ export function AppShell() {
         </div>
       </SidebarProvider>
     </div>
+    </TooltipProvider>
   )
 }

@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import { Spinner } from "@/components/ui/spinner"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, formatFileSize, formatNumber, toFaDigits } from "@/lib/format"
+import { formatFileSize, formatNumber, toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { RestoredDialog, UploadRestoreDialog } from "./restore-dialogs"
 
 type Backup = Schemas["Backup"]

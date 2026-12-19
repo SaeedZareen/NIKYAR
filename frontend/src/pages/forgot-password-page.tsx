@@ -99,13 +99,7 @@ function ResetStep({ challenge, onDone }: { challenge: Schemas["Challenge"]; onD
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <Alert role="status">
         <AlertDescription>
-          {challenge.mobile ? (
-            <>
-              اگر نام کاربری درست باشد، کد به موبایل <bdi dir="ltr">{challenge.mobile}</bdi> پیامک شد؛ تا ۵ دقیقه معتبر است.
-            </>
-          ) : (
-            "اگر نام کاربری درست باشد و موبایل در حسابتان ثبت شده باشد، کد پیامک شد؛ تا ۵ دقیقه معتبر است. اگر پیامکی نرسید، به راهبر سامانه خبر دهید."
-          )}
+          اگر نام کاربری درست باشد و موبایل در حسابتان ثبت شده باشد، کد پیامک شد؛ تا ۵ دقیقه معتبر است. اگر پیامکی نرسید، به مدیر سامانه خبر دهید.
         </AlertDescription>
       </Alert>
       <ErrorSummary errors={form.formState.errors} labels={RESET_LABELS} submitCount={form.formState.submitCount} />

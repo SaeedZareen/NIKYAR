@@ -113,5 +113,5 @@ class SequenceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.U
     @extend_schema(request=None, responses=IssuedSerializer)
     @action(detail=False, methods=["post"], url_path="sample/issue", permission_classes=[IsSuperuser])
     def issue_sample(self, request):
-        """صدور آزمایشی شماره‌ی «سند نمونه» برای کیت رابط کاربری (فقط مدیر کل)."""
+        """صدور آزمایشی شماره‌ی «سند نمونه» برای کیت رابط کاربری (فقط مدیر سامانه)."""
         return Response({"number": service.allocate("sample")})

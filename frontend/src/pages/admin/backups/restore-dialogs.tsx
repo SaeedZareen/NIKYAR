@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type RestoreResult = Schemas["RestoreResult"]
 

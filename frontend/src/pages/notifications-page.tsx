@@ -9,7 +9,8 @@ import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { api, unwrap } from "@/lib/api/client"
-import { formatDateTime, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { cn } from "@/lib/utils"
 
 const EMPTY: Notification[] = []

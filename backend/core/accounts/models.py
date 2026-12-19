@@ -102,11 +102,14 @@ class LoginChallenge(models.Model):
     last_sent_at = models.DateTimeField()
     used = models.BooleanField(default=False)
 
+    class Meta:
+        indexes = [models.Index(fields=["expires_at"], name="login_challenge_expires_idx")]
+
     def __str__(self):
         return f"{self.get_purpose_display()} {self.user}"
 
 
 def users_with_perm(code: str):
-    """کاربران فعالی که مجوز code را دارند (مدیر کل همه‌ی مجوزها را دارد)؛ برای گیرندگان اعلان."""
+    """کاربران فعالی که مجوز code را دارند (مدیر سامانه همه‌ی مجوزها را دارد)؛ برای گیرندگان اعلان."""
     users = User.objects.filter(is_active=True).prefetch_related("roles")
     return [u for u in users if u.is_superuser or code in u.permission_codes()]

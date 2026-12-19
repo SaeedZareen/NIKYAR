@@ -15,7 +15,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDate, formatNumber, parseJalali, toFaDigits, toJalaliString } from "@/lib/format"
+import { formatNumber, toFaDigits } from "@/lib/format"
+import { formatDate, parseJalali, toJalaliString } from "@/lib/jalali"
 
 type Report = Schemas["HrReport"]
 type Count = Schemas["HrReportCount"]

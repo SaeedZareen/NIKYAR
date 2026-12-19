@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test"
-import { collectErrors, expectAccessible, isMobile } from "./helpers"
+import { collectErrors, expectAccessible, isMobile, loginWithTemporaryPassword } from "./helpers"
 
 /** کد ملی معتبر تازه برای هر آزمون (پروژه‌ها هم‌زمان روی یک سرورند). */
 function nationalCode() {
@@ -203,7 +203,7 @@ test.describe("پرونده‌ی پرسنلی", () => {
   test("پرونده‌ی من: پرونده‌ی خود، فقط‌خواندنی با سوابق مالی", async ({ page, browser }, info) => {
     await page.goto("/hr/employees")
     const username = `me-${info.project.name}-${Date.now().toString(36)}`
-    const user = await call(page, "POST", "/api/auth/users/", { username, first_name: "پریسا", last_name: `خودی ${info.project.name}`, gender: "female", must_change_password: false, password: "First-Pass-123" })
+    const user = await call(page, "POST", "/api/auth/users/", { username, first_name: "پریسا", last_name: `خودی ${info.project.name}`, gender: "female", password: "First-Pass-123" })
     const kinds = await call(page, "GET", "/api/lookups/items/?list=employment-type")
     const employee = await call(page, "POST", "/api/hr/employees/", {
       first_name: "پریسا",
@@ -219,10 +219,7 @@ test.describe("پرونده‌ی پرسنلی", () => {
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...(info.project.use.viewport ? { viewport: info.project.use.viewport } : {}) })
     const own = await context.newPage()
     const errors = collectErrors(own)
-    await own.goto("/login")
-    await own.getByLabel("نام کاربری", { exact: true }).fill(username)
-    await own.getByLabel("گذرواژه", { exact: true }).fill("First-Pass-123")
-    await own.getByRole("button", { name: "ورود" }).click()
+    await loginWithTemporaryPassword(own, username, "First-Pass-123")
     await own.getByRole("main").getByRole("link", { name: "پرونده‌ی من" }).click()
     await expect(own.getByRole("heading", { level: 1, name: `پریسا خودی ${info.project.name}` })).toBeVisible()
     await expect(own.getByRole("button", { name: "ویرایش پرونده" })).toHaveCount(0)

@@ -5,13 +5,17 @@ import { isMobile } from "./helpers"
 const rows = (page: Page) => (isMobile(page) ? page.getByRole("list", { name: "فهرست ردیف‌ها" }).getByRole("listitem") : page.locator("tbody tr"))
 const summary = (page: Page) => page.getByText(/^نمایش .* از /)
 
+// گشودن جدول در خود آزمون و پس از test.skip انجام می‌شود؛ beforeEach پیش از skip درون آزمون
+// اجرا می‌شد و آزمون ردشده‌ی موبایل را به قرمزی تبدیل می‌کرد (تشخیص R5).
+async function openTable(page: Page) {
+  await page.goto("/ui-kit/data-table")
+  await expect(rows(page).first()).toBeVisible()
+}
+
 test.describe("جدول داده", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/ui-kit/data-table")
-    await expect(rows(page).first()).toBeVisible()
-  })
 
   test("صفحه‌بندی، تعداد در صفحه و نشانی صفحه", async ({ page }) => {
+    await openTable(page)
     await expect(summary(page)).toHaveText("نمایش ۱ تا ۲۵ از ۲۴۰")
     await expect(rows(page)).toHaveCount(25)
     await page.getByRole("button", { name: "صفحه‌ی بعد" }).click()
@@ -24,6 +28,7 @@ test.describe("جدول داده", () => {
   })
 
   test("جست‌وجو با ارقام فارسی و پاک‌کردن فیلتر", async ({ page }) => {
+    await openTable(page)
     await page.getByRole("searchbox").fill("۱۰۰۷")
     await expect(rows(page)).toHaveCount(1)
     await expect(page).toHaveURL(/q=1007/)
@@ -32,6 +37,7 @@ test.describe("جدول داده", () => {
   })
 
   test("فیلتر چندانتخابی با شمارش، و حفظ در نشانی", async ({ page }) => {
+    await openTable(page)
     await page.getByRole("button", { name: "وضعیت", exact: true }).click()
     await page.getByRole("option", { name: /قطع همکاری/ }).click()
     await page.keyboard.press("Escape")
@@ -46,6 +52,7 @@ test.describe("جدول داده", () => {
 
   test("مرتب‌سازی از منوی ستون", async ({ page }) => {
     test.skip(isMobile(page), "سرستون روی موبایل نیست")
+    await openTable(page)
     await page.getByRole("button", { name: "گزینه‌های ستون کد پرسنلی" }).click()
     await page.getByRole("menuitem", { name: "مرتب‌سازی نزولی" }).click()
     await expect(page).toHaveURL(/sort=-code/)
@@ -55,6 +62,7 @@ test.describe("جدول داده", () => {
 
   test("انتخاب ردیف‌ها با Shift و عملیات گروهی", async ({ page }) => {
     test.skip(isMobile(page), "انتخاب بازه‌ای مخصوص صفحه‌کلید و موشواره است")
+    await openTable(page)
     const boxes = page.locator("tbody").getByRole("checkbox", { name: "انتخاب ردیف" })
     await boxes.nth(0).click()
     await boxes.nth(4).click({ modifiers: ["Shift"] })
@@ -67,6 +75,7 @@ test.describe("جدول داده", () => {
 
   test("پنهان‌کردن ستون پس از بارگذاری دوباره حفظ می‌شود", async ({ page }) => {
     test.skip(isMobile(page), "سرستون روی موبایل نیست")
+    await openTable(page)
     await page.getByRole("button", { name: "تنظیم نمای جدول" }).click()
     await page.getByRole("menuitemcheckbox", { name: "کد ملی" }).click()
     await page.keyboard.press("Escape")
@@ -78,9 +87,11 @@ test.describe("جدول داده", () => {
     await expect(page.getByRole("columnheader", { name: /کد ملی/ })).toHaveCount(1)
   })
 
-  test("خروجی اکسل با سرستون فارسی", async ({ page }) => {
+  test("خروجی CSV با نام فایل و سرستون فارسی", async ({ page }) => {
+    await openTable(page)
     const download = page.waitForEvent("download")
-    await page.getByRole("button", { name: "خروجی اکسل" }).click()
+    await page.getByRole("button", { name: "خروجی CSV" }).click()
+    expect((await download).suggestedFilename()).toMatch(/^nikyar-export-\d{8}-\d{4}\.csv$/)
     const file = readFileSync(await (await download).path(), "utf-8")
     expect(file.charCodeAt(0)).toBe(0xfeff)
     const lines = file.slice(1).split("\r\n")
@@ -90,6 +101,7 @@ test.describe("جدول داده", () => {
   })
 
   test("پیوند ردیف به صفحه‌ی جزئیات", async ({ page }) => {
+    await openTable(page)
     await rows(page).first().getByRole("link").click()
     await expect(page).toHaveURL(/\/ui-kit\/data-table\/\d+$/)
     await expect(page.getByRole("heading", { level: 2, name: "مشخصات" })).toBeVisible()
@@ -98,6 +110,7 @@ test.describe("جدول داده", () => {
   })
 
   test("نتیجه‌ی خالی پیام و راه بازگشت دارد", async ({ page }) => {
+    await openTable(page)
     await page.getByRole("searchbox").fill("نامی که وجود ندارد")
     await expect(page.getByText("نتیجه‌ای پیدا نشد")).toBeVisible()
     await page.getByRole("button", { name: "پاک‌کردن فیلترها" }).last().click()

@@ -2,11 +2,12 @@ import { expect, test } from "@playwright/test"
 import { expectAccessible } from "./helpers"
 
 test.describe("ماژول‌ها و لایسنس", () => {
-  test("نسخه‌ی آزمایشی، شناسه‌ی نصب، نوار هشدار و رد فایل نامعتبر", async ({ page }) => {
+  test("نسخه‌ی آزمایشی، شناسه‌ی نصب، نبود نوار هشدار در آغاز دوره و رد فایل نامعتبر", async ({ page }) => {
     await page.goto("/")
-    const banner = page.getByRole("status").filter({ hasText: "نسخه‌ی آزمایشی" })
-    await expect(banner).toContainText("روز مانده")
-    await banner.getByRole("link", { name: "ماژول‌ها و لایسنس" }).click()
+    await expect(page.getByRole("heading", { level: 1, name: "پیشخوان" })).toBeVisible()
+    // نوار انقضا فقط از ۷ روز مانده به پایان می‌آید (بسته‌ی اصلاحی ۸)؛ در آغاز دوره‌ی ۳۰روزه نباید باشد.
+    await expect(page.getByRole("status").filter({ hasText: "نسخه‌ی آزمایشی" })).toHaveCount(0)
+    await page.goto("/admin/license")
 
     const status = page.getByRole("region", { name: "وضعیت" })
     await expect(status).toContainText("آزمایشی (۳۰ روزه)")

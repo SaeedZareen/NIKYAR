@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { expect, test, type Page } from "@playwright/test"
-import { collectErrors, expectAccessible, isMobile } from "./helpers"
+import { collectErrors, expectAccessible, isMobile, loginWithTemporaryPassword } from "./helpers"
 
 const DEFINITION = {
   sections: [
@@ -29,7 +29,7 @@ async function call(page: Page, method: string, url: string, body?: unknown) {
   )
 }
 
-/** فرم شماره‌دار منتشرشده با دو ثبت نهایی از راهبر (روش 3.4 و 3.7). */
+/** فرم شماره‌دار منتشرشده با دو ثبت نهایی از مدیر سامانه (روش 3.4 و 3.7). */
 async function formWithSubmissions(page: Page, title: string) {
   await page.goto("/forms")
   const code = `e2e-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
@@ -76,7 +76,7 @@ test.describe("ثبت‌های فرم", () => {
     expect(errors).toEqual([])
   })
 
-  test("جدول ثبت‌های یک فرم با ستون فیلدها، جست‌وجو و خروجی اکسل", async ({ page }, info) => {
+  test("جدول ثبت‌های یک فرم با ستون فیلدها، جست‌وجو و خروجی CSV", async ({ page }, info) => {
     const errors = collectErrors(page)
     const title = `گزارش جدول ${info.project.name} ${Date.now()}`
     const form = await formWithSubmissions(page, title)
@@ -101,7 +101,8 @@ test.describe("ثبت‌های فرم", () => {
     await expect(page.getByRole("link", { name: "گز-۰۰۲" })).toHaveCount(0)
 
     const download = page.waitForEvent("download")
-    await page.getByRole("button", { name: "خروجی اکسل" }).click()
+    await page.getByRole("button", { name: "خروجی CSV" }).click()
+    expect((await download).suggestedFilename()).toMatch(/^[a-z0-9-]+-\d{8}-\d{4}\.csv$/)
     const lines = readFileSync(await (await download).path(), "utf-8").slice(1).split("\r\n")
     expect(lines[0]).toContain("نوع تأمین")
     expect(lines).toHaveLength(2)
@@ -118,14 +119,10 @@ test.describe("ثبت‌های فرم", () => {
   test("بدون نقش بیننده، «ثبت‌های فرم‌ها» در منو نیست و صفحه‌اش بسته است", async ({ page, browser }, info) => {
     const username = `viewer_${info.project.name}_${Date.now()}`
     await page.goto("/")
-    await call(page, "POST", "/api/auth/users/", { username, first_name: "رضا", last_name: "بی‌مجوز", gender: "male", must_change_password: false, password: "Viewer-Pass-123" })
+    await call(page, "POST", "/api/auth/users/", { username, first_name: "رضا", last_name: "بی‌مجوز", gender: "male", password: "Viewer-Pass-123" })
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...(info.project.use.viewport ? { viewport: info.project.use.viewport } : {}) })
     const other = await context.newPage()
-    await other.goto("/login")
-    await other.getByLabel("نام کاربری", { exact: true }).fill(username)
-    await other.getByLabel("گذرواژه", { exact: true }).fill("Viewer-Pass-123")
-    await other.getByRole("button", { name: "ورود" }).click()
-    await expect(other).not.toHaveURL(/\/login/)
+    await loginWithTemporaryPassword(other, username, "Viewer-Pass-123")
 
     await other.goto("/forms/mine")
     await expect(other.getByText("هنوز فرمی پر نکرده‌اید")).toBeVisible()

@@ -1,5 +1,6 @@
 import type { Schemas } from "@/lib/api/client"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type Submission = Pick<Schemas["FormSubmission"], "id" | "form" | "status">
 

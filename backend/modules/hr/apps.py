@@ -4,6 +4,7 @@ from django.utils.module_loading import import_string
 
 from core.kernel.registry import (
     CustomFieldsSpec,
+    FileOwnerSpec,
     LookupItemSpec,
     LookupSpec,
     ModuleSpec,
@@ -371,6 +372,18 @@ class HrConfig(AppConfig):
     )
     nikyar_session_flags = {"hr_viewer": "modules.hr.access.is_viewer", "hr_self": "modules.hr.access.has_own_file"}
     nikyar_custom_fields = [CustomFieldsSpec(code="hr-employee", title="فیلدهای دلخواه پرونده‌ی پرسنلی")]
+    # مرز هسته/ماژول در دسترسی فایل (بسته‌ی ۱۶): هسته ارجاع اطلاعات تکمیلی و دسترسی فایل‌های
+    # پرونده را از همین اعلام می‌خواند و ماژول را import نمی‌کند.
+    nikyar_file_owners = [
+        FileOwnerSpec(
+            owner_type="employee_extra",
+            model="hr.Employee",
+            json_field="extra",
+            custom_fields_code="hr-employee",
+            can_access="modules.hr.file_access.can_access",
+        )
+    ]
+    nikyar_enum_overrides = {"EmployeeStatusEnum": "modules.hr.models.Employee.Status"}
     nikyar_demo_seed = "modules.hr.demo.seed"
 
     def ready(self):

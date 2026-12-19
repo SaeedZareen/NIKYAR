@@ -22,7 +22,7 @@ const schema = z.object({
 const LABELS = { email: "ایمیل", mobile: "موبایل", signature: "تصویر امضا" }
 const toForm = (me: Me) => ({ email: me.email, mobile: me.mobile, signature: me.signature })
 
-/** «حساب من › مشخصات»: نام و سمت (فقط‌خواندنی، به دست راهبر سامانه) و آنچه خود کاربر تغییر می‌دهد. */
+/** «حساب من › مشخصات»: نام و سمت (فقط‌خواندنی، به دست مدیر سامانه) و آنچه خود کاربر تغییر می‌دهد. */
 export function ProfileTab({ me }: { me: Me }) {
   const qc = useQueryClient()
   const form = useAppForm(schema, toForm(me))
@@ -44,7 +44,7 @@ export function ProfileTab({ me }: { me: Me }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Section title="اطلاعات حساب" description="نام، نام کاربری و سمت را راهبر سامانه تعیین می‌کند.">
+      <Section title="اطلاعات حساب" description="نام، نام کاربری و سمت را مدیر سامانه تعیین می‌کند.">
         <DescriptionList
           items={[
             { label: "نام و نام خانوادگی", value: me.full_name || null },

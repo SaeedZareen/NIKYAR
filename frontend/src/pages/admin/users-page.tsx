@@ -12,7 +12,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { api, errorMessage, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { UserSheet } from "./user-sheet"
 
 type User = Schemas["User"]
@@ -66,7 +67,7 @@ export default function UsersPage() {
           filterOptions: (roles.data ?? []).map((r) => ({ value: String(r.id), label: r.name })),
         },
         cell: (c) =>
-          c.row.original.is_superuser ? <Badge variant="secondary">مدیر کل</Badge> : c.getValue() || <span className="text-muted-foreground">بدون نقش</span>,
+          c.row.original.is_superuser ? <Badge variant="secondary">مدیر سامانه</Badge> : c.getValue() || <span className="text-muted-foreground">بدون نقش</span>,
       }),
       col.accessor((u) => u.positions.join("، "), {
         id: "positions",

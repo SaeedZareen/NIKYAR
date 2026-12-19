@@ -8,7 +8,7 @@ import { StatusBadge, type StatusTone } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type Log = Schemas["AuditLog"]
 const EMPTY: Log[] = []

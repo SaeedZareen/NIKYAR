@@ -31,6 +31,7 @@ export function AppSidebar() {
   return (
     <Sidebar side="right" collapsible="icon" className="top-(--header-height) h-[calc(100svh-var(--header-height))]">
       <SidebarContent>
+        <nav aria-label="منوی اصلی" className="contents">
         {groups.map((group) => (
           // گروه بسته‌ی پیش‌فرض اگر صفحه‌ی جاری درونش باشد باز است
           <Collapsible key={group.title} defaultOpen={!group.collapsed || group.items.some((i) => i.url === active)} className="group/collapsible">
@@ -62,6 +63,7 @@ export function AppSidebar() {
             </SidebarGroup>
           </Collapsible>
         ))}
+        </nav>
       </SidebarContent>
       <SidebarRail />
     </Sidebar>

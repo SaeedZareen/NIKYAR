@@ -9,7 +9,7 @@ import { useAppForm } from "@/components/form/use-app-form"
 import { MONTHS } from "@/app/work-calendar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDate } from "@/lib/format"
+import { formatDate } from "@/lib/jalali"
 import { SettingsForm, SettingsLoader, type SectionInfo } from "./settings-form"
 
 type Fiscal = Schemas["FiscalYearSettings"]

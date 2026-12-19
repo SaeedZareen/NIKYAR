@@ -6,7 +6,7 @@ import { itemsOf, type ChoiceOption, type FieldDef, type FormDefinition } from "
 import { usePositionNames, useUnitOptions, useUserNames } from "./org-options"
 import { recordLabel } from "./record-names"
 
-// متن ساده‌ی مقدار هر فیلد، برای ستون‌های جدول ثبت‌ها، جست‌وجو و خروجی اکسل (نمایش کامل در value-view).
+// متن ساده‌ی مقدار هر فیلد، برای ستون‌های جدول ثبت‌ها، جست‌وجو و خروجی CSV (نمایش کامل در value-view).
 
 /** نام‌های لازم برای خواندن مقدارهای شناسه‌دار (کاربر، واحد، سمت، قلم فهرست). */
 export type Names = {
@@ -125,6 +125,9 @@ export function fieldText(field: FieldDef, value: unknown, names: Names): string
       return "امضا شده"
     case "table":
       return `${formatNumber(list(value).length)} ${String(field.props?.item_label || "ردیف")}`
+    case "text":
+      // کد و مانده‌ی عددی (کد پرسنلی، مانده‌ی مرخصی) در نمایش و چاپ فارسی است؛ متن لاتین و آمیخته دست نمی‌خورد.
+      return field.props?.script !== "latin" && /^[0-9][0-9\s\-/.]*$/.test(String(value).trim()) ? fa(String(value).trim()) : String(value)
     default:
       return typeof value === "object" ? JSON.stringify(value) : String(value)
   }

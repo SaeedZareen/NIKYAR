@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { PasswordTab } from "@/pages/account/password-tab"
 
-/** گذرواژه‌ی موقت (تعیین‌شده به دست راهبر) یا منقضی: پیش از هر کار گذرواژه‌ی تازه؛ سرور هم بقیه‌ی API را می‌بندد. */
+/** گذرواژه‌ی موقت (تعیین‌شده به دست مدیر سامانه) یا منقضی: پیش از هر کار گذرواژه‌ی تازه؛ سرور هم بقیه‌ی API را می‌بندد. */
 export default function PasswordRequiredPage() {
   const logout = useLogout()
   React.useEffect(() => {

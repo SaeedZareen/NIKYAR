@@ -139,3 +139,25 @@ class Submission(models.Model):
 
     def __str__(self):
         return f"{self.form} — {self.created_by}"
+
+
+class SubmissionUniqueValue(models.Model):
+    """
+    سایه‌ی ایندکس‌دار مقدارهای «مقدار یکتا»ی ثبت‌های نهایی (بسته‌ی اصلاحی ۱۵): چک یکتایی به‌جای
+    پویش JSON همه‌ی ثبت‌های فرم، روی (فرم + فیلد + چکیده‌ی مقدار) یک پرس‌وجوی ایندکس‌دار می‌زند.
+    هنگام ذخیره‌ی ثبت هم‌سان می‌شود (unique_values.py)؛ درستی زیر هم‌زمانی همچنان با قفل ردیف فرم است.
+    """
+
+    form = models.ForeignKey(Form, verbose_name="فرم", on_delete=models.CASCADE, related_name="+")
+    submission = models.ForeignKey(Submission, verbose_name="ثبت", on_delete=models.CASCADE, related_name="unique_values")
+    field_id = models.CharField("شناسه‌ی فیلد", max_length=40)
+    value_hash = models.CharField("چکیده‌ی مقدار", max_length=64)
+
+    class Meta:
+        verbose_name = "مقدار یکتای ثبت"
+        verbose_name_plural = "مقدارهای یکتای ثبت‌ها"
+        constraints = [models.UniqueConstraint(fields=["submission", "field_id"], name="submission_unique_field")]
+        indexes = [models.Index(fields=["form", "field_id", "value_hash"], name="unique_value_lookup_idx")]
+
+    def __str__(self):
+        return f"{self.form_id}:{self.field_id}={self.value_hash[:8]}"

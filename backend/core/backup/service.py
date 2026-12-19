@@ -209,31 +209,90 @@ def restore(path: Path, user=None, *, safety: bool = True) -> BackupInfo | None:
     """
     بازیابی کامل پایگاه داده و فایل‌ها از پشتیبان؛ پشتیبان «پیش از بازیابی» برگردانده می‌شود.
     safety=False فقط برای پایگاه تازه‌ی خالی (ابزار تغییر پایگاه داده) که چیزی برای نگه‌داشتن ندارد.
+
+    اتمی و زیر قفل تعمیرات (بسته‌ی ۱۳): نوشتن و اجراکننده‌ی کارها در طول بازیابی نگه داشته می‌شوند؛
+    فایل‌های پشتیبان اول در پوشه‌ی موقت کنار مقصد کپی و سپس با rename جابه‌جا می‌شوند و پوشه‌ی قدیم
+    تا موفقیت تعویض پایگاه نگه داشته می‌شود. خرابی در هر گام، سامانه را کامل قدیم رها می‌کند،
+    نه پایگاه تازه با فایل‌های حذف‌شده.
     """
+    from core.kernel.maintenance import maintenance
+
     manifest = read_manifest(path)
     check_compatible(manifest)
-    before = create("pre-restore", user) if safety else None
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        with zipfile.ZipFile(path) as z:
-            z.extractall(tmp)
-        staging_file = tmp / "staging.db"
-        from_sqlite = (tmp / DB_FILE).exists()
-        if from_sqlite:
-            (tmp / DB_FILE).rename(staging_file)
-        with _staging(staging_file) as alias:
-            if not from_sqlite:
-                _load_at_state(alias, manifest.get("migrations", {}), tmp / DATA_FILE)
-            call_command("migrate", database=alias, verbosity=0, interactive=False)
-            _replace_main(alias, staging_file, tmp)
-        media = Path(settings.MEDIA_ROOT)
-        shutil.rmtree(media, ignore_errors=True)
-        if (tmp / "media").exists():
-            shutil.copytree(tmp / "media", media)
-    # هم‌سان‌سازی‌های post_migrate (فهرست‌های پایه، شمارنده‌ها، تقویم) روی پایگاه اصلی؛ تنظیمات کش‌شده کهنه‌اند
-    call_command("migrate", verbosity=0, interactive=False)
-    cache.clear()
+    with maintenance("restore"):
+        before = create("pre-restore", user) if safety else None
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            with zipfile.ZipFile(path) as z:
+                z.extractall(tmp)
+            staging_file = tmp / "staging.db"
+            from_sqlite = (tmp / DB_FILE).exists()
+            if from_sqlite:
+                (tmp / DB_FILE).rename(staging_file)
+            with _staging(staging_file) as alias:
+                if not from_sqlite:
+                    _load_at_state(alias, manifest.get("migrations", {}), tmp / DATA_FILE)
+                call_command("migrate", database=alias, verbosity=0, interactive=False)
+            media = Path(settings.MEDIA_ROOT)
+            staged_media = _stage_media(tmp / "media", media)
+            try:
+                old_media = _swap_media(staged_media, media)
+            except BaseException:
+                shutil.rmtree(staged_media, ignore_errors=True)
+                raise
+            try:
+                with _staging(staging_file) as alias:
+                    _replace_main(alias, staging_file, tmp)
+            except BaseException:
+                _rollback_media(media, old_media)
+                raise
+            if old_media is not None:
+                shutil.rmtree(old_media, ignore_errors=True)
+        # هم‌سان‌سازی‌های post_migrate (فهرست‌های پایه، شمارنده‌ها، تقویم) روی پایگاه اصلی؛ تنظیمات کش‌شده کهنه‌اند
+        call_command("migrate", verbosity=0, interactive=False)
+        cache.clear()
     return before
+
+
+def _stage_media(source: Path, media: Path) -> Path:
+    """فایل‌های پشتیبان در پوشه‌ی موقت کنار مقصد (همان دیسک، تا rename اتمی باشد) آماده می‌شوند."""
+    import uuid
+
+    media.parent.mkdir(parents=True, exist_ok=True)
+    staged = media.parent / f".media-restore-{uuid.uuid4().hex}"
+    try:
+        if source.exists():
+            shutil.copytree(source, staged)
+        else:
+            staged.mkdir()
+    except BaseException:
+        shutil.rmtree(staged, ignore_errors=True)
+        raise
+    return staged
+
+
+def _swap_media(staged: Path, media: Path) -> Path | None:
+    """پوشه‌ی آماده با rename جای media می‌نشیند؛ پوشه‌ی قدیم کنار گذاشته و مسیرش برگردانده می‌شود."""
+    import uuid
+
+    old = None
+    if media.exists():
+        old = media.parent / f".media-before-{uuid.uuid4().hex}"
+        media.rename(old)
+    try:
+        staged.rename(media)
+    except BaseException:
+        if old is not None and not media.exists():
+            old.rename(media)
+        raise
+    return old
+
+
+def _rollback_media(media: Path, old: Path | None) -> None:
+    """برگرداندن فایل‌های قدیم پس از خرابی تعویض پایگاه."""
+    shutil.rmtree(media, ignore_errors=True)
+    if old is not None and old.exists():
+        old.rename(media)
 
 
 @contextmanager

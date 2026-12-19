@@ -114,7 +114,8 @@ class TestPasswordReset:
         assert c.get("/api/org/branding/").json()["password_reset"] is True
         r = c.post("/api/auth/password-reset/", {"username": "forgetful"}, format="json", **csrf(c))
         token = r.json()["token"]
-        assert r.json()["mobile"] == "۰۹۱۲***۲۳۳" and Delivery.objects.get(kind="accounts.reset_code")
+        # موبایل در پاسخ بازیابی همیشه خالی است تا وجود حساب لو نرود (بسته‌ی ۱۱)؛ کد واقعاً فرستاده شد
+        assert r.json()["mobile"] == "" and Delivery.objects.get(kind="accounts.reset_code")
         weak = c.put("/api/auth/password-reset/", {"token": token, "code": sms(), "new_password": "short"}, format="json", **csrf(c))
         assert weak.status_code == 400 and "دست‌کم" in weak.json()["fields"]["new_password"]
         # کد با نخستین تلاش درست مصرف شد؛ کد تازه

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { expect, test, type Browser, type Page } from "@playwright/test"
-import { expectAccessible } from "./helpers"
+import { expectAccessible, setOwnPassword } from "./helpers"
 
 // همه‌ی آزمون‌های این فایل تنظیم سراسری درگاه پیامک را عوض می‌کنند یا به آن تکیه دارند: پشت سر هم، در یک کارگر
 test.describe.configure({ mode: "default" })
@@ -34,7 +34,7 @@ test.describe("پیامک و ایمیل", () => {
     await expect(form.getByLabel("گذرواژه‌ی حساب درگاه", { exact: true })).toBeVisible()
     await form.getByRole("combobox", { name: "درگاه پیامک" }).click()
     await page.getByRole("option", { name: "کاوه‌نگار" }).click()
-    await expect(form.getByLabel("نام کاربری درگاه", { exact: true })).toHaveCount(0)
+    await expect(form.getByRole("textbox", { name: "نام کاربری درگاه" })).toHaveCount(0)
     await form.getByLabel("کلید درگاه پیامک", { exact: true }).fill("TEST-KEY")
     await form.getByLabel("شماره‌ی فرستنده", { exact: true }).fill("10008663")
     await form.getByRole("switch", { name: "ارسال ایمیل" }).click()
@@ -141,7 +141,6 @@ test("رمز دوم پیامکی برای یک نقش", async ({ page, browser }
     gender: "female",
     mobile,
     roles: [role.id],
-    must_change_password: false,
     password: "Two-Factor-1",
   })
   const system = await adminApi(page, "GET", "/api/settings/system/")
@@ -160,6 +159,8 @@ test("رمز دوم پیامکی برای یک نقش", async ({ page, browser }
     await expect(other.getByText(/کد درست نیست/).first()).toBeVisible()
     await other.getByLabel("کد پیامک", { exact: true }).fill(await lastCode(mobile, after))
     await other.getByRole("button", { name: "تأیید و ورود" }).click()
+    // گذرواژه‌ی مدیر سامانه موقت است؛ پس از رمز دوم، کاربر گذرواژه‌ی خودش را می‌گذارد.
+    await setOwnPassword(other, "Two-Factor-1")
     await expect(other.getByText("خوش آمدید", { exact: false })).toBeVisible()
     await context.close()
   } finally {
@@ -182,7 +183,6 @@ test("فراموشی گذرواژه با کد پیامکی", async ({ page, brow
     last_name: "فراموشکار",
     gender: "male",
     mobile,
-    must_change_password: false,
     password: "Old-Pass-123",
   })
   const { context, other } = await freshContext(browser, page)

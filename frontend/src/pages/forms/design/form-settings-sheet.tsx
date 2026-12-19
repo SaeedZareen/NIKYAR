@@ -24,7 +24,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { onlyDigits, parseJalali, toEnDigits, toFaDigits, toJalaliString } from "@/lib/format"
+import { onlyDigits, toEnDigits, toFaDigits } from "@/lib/format"
+import { parseJalali, toJalaliString } from "@/lib/jalali"
 import { schemas } from "@/lib/validators"
 
 type DesignForm = Schemas["Form"]

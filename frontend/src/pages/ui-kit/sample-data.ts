@@ -1,5 +1,5 @@
 // داده‌ی نمونه‌ی کیت رابط کاربری (تولید قطعی، بدون سرور). در فاز پرونده‌ی پرسنلی با داده‌ی واقعی جایگزین می‌شود.
-import { toJalaliString } from "@/lib/format"
+import { toJalaliString } from "@/lib/jalali"
 
 export type EmploymentStatus = "active" | "leave" | "terminated"
 type EmploymentType = "permanent" | "contract" | "project"

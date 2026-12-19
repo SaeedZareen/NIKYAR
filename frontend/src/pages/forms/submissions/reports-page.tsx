@@ -4,7 +4,8 @@ import { columnHelper, DataTable, useDataTable, useTableView, type DataTableColu
 import { PageHeader } from "@/components/layout/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
-import { formatDateTime, formatNumber } from "@/lib/format"
+import { formatNumber } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type ViewableForm = Schemas["ViewableForm"]
 const EMPTY: ViewableForm[] = []
@@ -53,7 +54,7 @@ export default function FormReportsPage() {
     <>
       <PageHeader
         title="ثبت‌های فرم‌ها"
-        description="فرم‌هایی که اجازه‌ی دیدن ثبت‌هایشان را دارید (طراحان فرم همه‌ی فرم‌ها را می‌بینند؛ دیگران با «نقش‌های بیننده» در تنظیمات هر فرم). فرم را باز کنید تا ثبت‌هایش را با ستون‌های همان فرم ببینید، جست‌وجو و فیلتر کنید و خروجی اکسل بگیرید."
+        description="فرم‌هایی که اجازه‌ی دیدن ثبت‌هایشان را دارید (طراحان فرم همه‌ی فرم‌ها را می‌بینند؛ دیگران با «نقش‌های بیننده» در تنظیمات هر فرم). فرم را باز کنید تا ثبت‌هایش را با ستون‌های همان فرم ببینید، جست‌وجو و فیلتر کنید و خروجی CSV بگیرید."
         breadcrumbs={[{ label: "فرم‌ها", to: "/forms" }]}
       />
       <DataTable

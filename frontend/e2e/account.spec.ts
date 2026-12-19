@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test"
-import { expectAccessible, isMobile } from "./helpers"
+import { expectAccessible, isMobile, loginWithTemporaryPassword } from "./helpers"
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64")
 
@@ -18,20 +18,17 @@ async function api(page: Page, method: string, url: string, body?: unknown) {
 async function signInAsNewUser(page: Page, browser: Browser, name: string) {
   const username = `${name}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`
   await page.goto("/")
-  await api(page, "POST", "/api/auth/users/", { username, first_name: "نیما", last_name: "حسابی", gender: "male", must_change_password: false, password: "First-Pass-123" })
+  await api(page, "POST", "/api/auth/users/", { username, first_name: "نیما", last_name: "حسابی", gender: "male", password: "First-Pass-123" })
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: page.viewportSize() ?? undefined })
   const other = await context.newPage()
-  await other.goto("/login")
-  await other.getByLabel("نام کاربری", { exact: true }).fill(username)
-  await other.getByLabel("گذرواژه", { exact: true }).fill("First-Pass-123")
-  await other.getByRole("button", { name: "ورود" }).click()
+  const password = await loginWithTemporaryPassword(other, username, "First-Pass-123")
   await expect(other.getByText("خوش آمدید", { exact: false })).toBeVisible()
-  return { other, context, username }
+  return { other, context, username, password }
 }
 
 test.describe("حساب من", () => {
   test("مشخصات، امضا و گذرواژه", async ({ page, browser }) => {
-    const { other, context } = await signInAsNewUser(page, browser, "acct")
+    const { other, context, password } = await signInAsNewUser(page, browser, "acct")
     await other.goto("/account")
     await expect(other.getByRole("heading", { level: 1, name: "حساب من" })).toBeVisible()
     const contact = other.getByRole("region", { name: "راه‌های ارتباط و امضا" })
@@ -53,13 +50,13 @@ test.describe("حساب من", () => {
     await pw.getByLabel("تکرار گذرواژه‌ی جدید", { exact: true }).fill("Second-Pass-456")
     await pw.getByRole("button", { name: "ذخیره‌ی تغییرات" }).click()
     await expect(other.getByRole("alert").first()).toContainText("گذرواژه‌ی فعلی")
-    await pw.getByLabel("گذرواژه‌ی فعلی", { exact: true }).fill("First-Pass-123")
+    await pw.getByLabel("گذرواژه‌ی فعلی", { exact: true }).fill(password)
     await pw.getByRole("button", { name: "ذخیره‌ی تغییرات" }).click()
     await expect(other.getByText("گذرواژه تغییر کرد.")).toBeVisible()
     await context.close()
   })
 
-  test("تعیین جانشین، دیدن آن در صفحه‌ی راهبر و لغو", async ({ page, browser }) => {
+  test("تعیین جانشین، دیدن آن در صفحه‌ی مدیر سامانه و لغو", async ({ page, browser }) => {
     const { other, context } = await signInAsNewUser(page, browser, "boss")
     await other.goto("/account?tab=delegation")
     const mine = other.getByRole("region", { name: "جانشین‌های من" })

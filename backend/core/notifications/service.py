@@ -4,10 +4,13 @@
     from core.notifications.service import notify
     notify([user], "accounts.password_changed", url="/", when="۱۴۰۵/۰۸/۱۶ ۱۰:۲۰")
 
-اعلان درون سامانه پس از ثبت قطعی تراکنش ساخته می‌شود (اگر کار اصلی برگشت بخورد، اعلانی نمی‌ماند).
+اعلان اول در outbox و در همان تراکنش کار اصلی نوشته می‌شود (اگر کار اصلی برگشت بخورد، اعلانی نمی‌ماند)
+و پس از ثبت قطعی ساخته می‌شود؛ مرگ فرایند میان commit و ساخت، اعلان را گم نمی‌کند چون اجراکننده
+outbox را جاروب می‌کند. خطای ساخت اعلان هم به فراخواننده‌ی کار انجام‌شده نمی‌رسد.
 افزون بر اعلان درون سامانه، بر اساس انتخاب کاربر (یا پیش‌فرض سازمان) پیامک و ایمیل هم در صف کارها گذاشته می‌شود.
 """
 
+import logging
 import re
 from collections.abc import Callable, Iterable
 
@@ -17,7 +20,9 @@ from rest_framework import serializers
 from core.kernel.registry import NotificationKind, notification_kinds
 from core.messaging.service import queue
 
-from .models import Notification, NotificationPreference, NotificationTemplate
+from .models import Notification, NotificationOutbox, NotificationPreference, NotificationTemplate
+
+log = logging.getLogger("nikyar.notifications")
 
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
@@ -90,18 +95,68 @@ def notify(users: Iterable, code: str, *, url: str = "", body: str | None = None
     if kind(code) is None:
         raise KeyError(f"Unknown notification kind: {code}")
     recipients = {u.pk: u for u in users if u is not None and u.is_active}
+    if not recipients:
+        return
+    text = (body if body is not None else render(template_of(code), data))[:500]
+    # متن دلخواه (مثلاً پیام یک مرحله‌ی فرایند) با الگوی ثابت درگاه جور نیست؛ آن‌وقت پیامک متنی است
+    pattern, variables = sms_pattern_of(code) if body is None else ("", [])
+    values = [[name, str(data.get(name, ""))] for name in variables]
+    default = org_channels(code)
+    rows = []
+    for user in recipients.values():
+        channels = user_channels(user, code, default)
+        extra = ""
+        if email_extra and "email" in channels:
+            try:
+                # متن افزوده (پیوندهای یک‌کلیکی) در همان تراکنش ساخته می‌شود تا در outbox بماند؛
+                # خرابی آن اعلان را نمی‌کشد و کار اصلی را هم برنمی‌گرداند.
+                extra = email_extra(user) or ""
+            except Exception:
+                log.exception("Notification email extra failed for %s", code)
+        rows.append(NotificationOutbox(user_id=user.pk, kind=code, text=text, url=url, channels=channels, pattern=pattern, values=values, email_extra=extra))
+    ids = [row.pk for row in NotificationOutbox.objects.bulk_create(rows)]
+    # مسیر سریع پس از commit؛ اگر فرایند پیش از آن بمیرد یا ساخت خطا بدهد، جاروب اجراکننده outbox را می‌سازد.
+    transaction.on_commit(lambda: _materialize_many(ids))
 
-    def create():
-        text = (body if body is not None else render(template_of(code), data))[:500]
-        # متن دلخواه (مثلاً پیام یک مرحله‌ی فرایند) با الگوی ثابت درگاه جور نیست؛ آن‌وقت پیامک متنی است
-        pattern, variables = sms_pattern_of(code) if body is None else ("", [])
-        values = [(name, str(data.get(name, ""))) for name in variables]
-        Notification.objects.bulk_create(Notification(user_id=pk, kind=code, text=text, url=url) for pk in recipients)
-        default = org_channels(code)
-        for user in recipients.values():
-            for channel in user_channels(user, code, default):
-                extra = email_extra(user) if email_extra and channel == "email" else ""
-                queue(channel, user, f"{text}\n\n{extra}" if extra else text, kind=code, title=kind(code).title, url=url, pattern=pattern, values=values)
 
-    if recipients:
-        transaction.on_commit(create)
+def _materialize_many(ids: list[int]) -> None:
+    for outbox_id in ids:
+        try:
+            materialize(outbox_id)
+        except Exception:
+            log.exception("Notification outbox %s materialize failed; sweep will retry", outbox_id)
+
+
+def materialize(outbox_id: int) -> bool:
+    """یک ردیف outbox را دقیقاً یک‌بار به اعلان و ارسال‌ها تبدیل می‌کند؛ همه در یک تراکنش."""
+    with transaction.atomic():
+        row = NotificationOutbox.objects.select_for_update().select_related("user").filter(pk=outbox_id).first()
+        if row is None:
+            return False
+        Notification.objects.create(user_id=row.user_id, kind=row.kind, text=row.text, url=row.url)
+        spec = kind(row.kind)
+        for channel in row.channels or []:
+            extra = row.email_extra if channel == "email" else ""
+            queue(
+                channel,
+                row.user,
+                f"{row.text}\n\n{extra}" if extra else row.text,
+                kind=row.kind,
+                title=spec.title if spec else row.kind,
+                url=row.url,
+                pattern=row.pattern,
+                values=[list(v) for v in row.values or []],
+            )
+        row.delete()
+    return True
+
+
+def sweep_outbox() -> int:
+    """outboxهای مانده (مرگ فرایند یا خطای ساخت پس از commit) را می‌سازد؛ خطای هر ردیف بقیه را نگه نمی‌دارد."""
+    made = 0
+    for outbox_id in list(NotificationOutbox.objects.order_by("id").values_list("id", flat=True)[:100]):
+        try:
+            made += materialize(outbox_id)
+        except Exception:
+            log.exception("Notification outbox %s sweep failed", outbox_id)
+    return made

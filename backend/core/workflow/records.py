@@ -12,7 +12,7 @@ class RequestRecords:
 
     @staticmethod
     def selectable(user, target):
-        """درخواست‌های ثبت‌شده‌ای که کاربر ثبت کرده یا به نامش است؛ مدیران فرایند و مدیر کل همه را می‌بینند."""
+        """درخواست‌های ثبت‌شده‌ای که کاربر ثبت کرده یا به نامش است؛ مدیران فرایند و مدیر سامانه همه را می‌بینند."""
         requests = Request.objects.select_related("process", "requester").filter(process__code=target).exclude(status=Request.Status.DRAFT)
         if user.is_superuser:
             return requests

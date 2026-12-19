@@ -1,7 +1,8 @@
 import { RecordField } from "./record-field"
 import * as React from "react"
-import type { Control } from "react-hook-form"
+import { useWatch, type Control } from "react-hook-form"
 import { FormGrid } from "@/components/form/form-grid"
+import { StaticField } from "@/components/form/form-field"
 import { Section } from "@/components/layout/section"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
@@ -10,6 +11,7 @@ import { RequiredMarkContext } from "@/components/form/required-mark"
 import { toFaDigits } from "@/lib/format"
 import { isDisplay, labelLayout, spanClass, type FieldType, type FormDefinition, type FormValues } from "./definition"
 import type { FieldProps } from "./field-props"
+import { fieldText, type Names } from "./value-text"
 import { GroupField } from "./group-fields"
 import { BarcodeField, DownloadBlock, ImageBlock, LocationField, ParagraphBlock, RichTextField, UrlField, VoiceField } from "./media-fields"
 import type { RuleState } from "./rules"
@@ -105,8 +107,11 @@ export function FieldView({ field: original, control, className, layout }: Field
   if (field.type === "calculated") return <CalculatedField field={field} value={rules?.calculated[field.id]} className={className} layout={layout} />
   const Renderer = CONTROLS[field.type]
   if (!Renderer) return null
+  // فقط‌خواندنی ساده (مشخصات پرسنلی و مانندشان) متن ثابت است، نه ورودی شبیه قابل‌ویرایش (بسته‌ی ۱۷).
+  if (rules?.readonly.has(field.id) && READONLY_TEXT.has(field.type))
+    return <ReadonlyTextField field={field} control={control} className={className} layout={layout} />
   const view = <Renderer field={field} control={control} className={className} layout={layout} />
-  // فقط‌خواندنی شرطی: همه‌ی کنترل‌های فیلد غیرفعال، بی‌آنکه چیدمان شبکه عوض شود.
+  // فقط‌خواندنی شرطی بقیه‌ی نوع‌ها: همه‌ی کنترل‌های فیلد غیرفعال، بی‌آنکه چیدمان شبکه عوض شود.
   return rules?.readonly.has(field.id) ? (
     <fieldset disabled className="contents">
       {view}
@@ -160,4 +165,21 @@ const CONTROLS: Partial<Record<FieldType, (p: FieldProps) => React.ReactNode>> =
   voice: VoiceField,
   barcode: BarcodeField,
   location: LocationField,
+}
+
+const READONLY_TEXT = new Set([
+  "text", "textarea", "number", "amount", "date", "time", "datetime", "date_range", "time_range",
+  "national_code", "legal_national_id", "economic_code", "registration_number", "mobile", "phone",
+  "postal_code", "card_number", "vehicle_plate", "choice", "multi_choice", "boolean", "scale",
+])
+const NO_NAMES: Names = { users: new Map(), units: new Map(), positions: new Map(), lookups: new Map(), records: new Map() }
+
+function ReadonlyTextField({ field, control, className, layout }: FieldProps) {
+  const value = useWatch({ control, name: field.id })
+  const text = fieldText(field, value, NO_NAMES)
+  return (
+    <StaticField label={field.label ?? ""} required={field.required} className={className} layout={layout}>
+      <p className="flex min-h-7 items-center text-xs break-words">{text || <span className="text-muted-foreground">—</span>}</p>
+    </StaticField>
+  )
 }

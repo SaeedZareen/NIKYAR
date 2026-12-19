@@ -73,7 +73,7 @@ def exception_handler_fa(exc, context):
     response = exception_handler(exc, context)
     if response is None:
         logger.exception("خطای پیش‌بینی‌نشده در API", exc_info=exc)
-        return Response(error_body("خطایی در سامانه رخ داد؛ کمی بعد دوباره تلاش کنید و اگر ماند به راهبر سامانه بگویید.", "server_error"), status=500)
+        return Response(error_body("خطایی در سامانه رخ داد؛ کمی بعد دوباره تلاش کنید و اگر ماند به مدیر سامانه بگویید.", "server_error"), status=500)
 
     if isinstance(exc, BusinessError):
         response.data = {"detail": str(exc.detail), "fields": exc.fields}
@@ -124,7 +124,9 @@ class HasPerm(permissions.BasePermission):
     """
     مجوز هر عمل از نقشه‌ی perms روی نما خوانده می‌شود:
         perms = {"list": "accounts.users.view", "create": "accounts.users.manage", ...}
-    کلید "*" پیش‌فرض بقیه‌ی عمل‌هاست؛ مقدار None یعنی هر کاربر واردشده.
+    کلید "*" پیش‌فرض بقیه‌ی عمل‌هاست؛ مقدار None صریح یعنی هر کاربر واردشده. عمل نگاشت‌نشده
+    (بی کلید خودش و بی "*") پیش‌فرض بسته است و رد می‌شود (بسته‌ی ۱۶): جا انداختن یک عمل در
+    ماژول بعدی آن را برای همه‌ی کارکنان باز نمی‌کند و system check راه‌اندازی هم خطا می‌دهد.
 
     لایسنس هم همین‌جا اعمال می‌شود: نمای ماژولی که در لایسنس نیست در دسترس نیست، و پس از انقضای لایسنس
     فقط خواندن مجاز است (مگر نماهایی با license_exempt = True، مثل بارگذاری لایسنس و پشتیبان‌گیری).
@@ -136,11 +138,18 @@ class HasPerm(permissions.BasePermission):
         self._check_license(request, view)
         perms = getattr(view, "perms", {})
         action = getattr(view, "action", None) or request.method.lower()
-        code = perms[action] if action in perms else perms.get("*")
+        if action in perms:
+            code = perms[action]
+        elif "*" in perms:
+            code = perms["*"]
+        else:
+            return False  # پیش‌فرض بسته: عمل نگاشت‌نشده برای هیچ‌کس باز نیست
         if code is None:
             return True
         if code not in all_permissions():
-            raise RuntimeError(f"Unknown permission code: {code}")
+            # کد ناشناخته خطای راه‌اندازی است (system check)؛ در اجرا هم بسته می‌ماند، نه ۵۰۰.
+            logger.error("کد مجوز ناشناخته در نمای %s: %s", type(view).__name__, code)
+            return False
         return has_perm(request.user, code)
 
     @staticmethod
@@ -153,7 +162,7 @@ class HasPerm(permissions.BasePermission):
         if module and not module_enabled(module.code):
             raise LicenseBlocked(f"ماژول «{module.title}» در لایسنس این سازمان فعال نیست.", code="module_disabled")
         if request.method not in permissions.SAFE_METHODS and not getattr(view, "license_exempt", False) and status().expired:
-            raise LicenseBlocked("اعتبار لایسنس سامانه تمام شده و فقط مشاهده‌ی اطلاعات ممکن است؛ برای تمدید با راهبر سامانه تماس بگیرید.")
+            raise LicenseBlocked("اعتبار لایسنس سامانه تمام شده و فقط مشاهده‌ی اطلاعات ممکن است؛ برای تمدید با مدیر سامانه تماس بگیرید.")
 
 
 class Pagination(pagination.PageNumberPagination):

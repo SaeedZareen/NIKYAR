@@ -5,7 +5,8 @@ import { useBranding } from "@/app/branding"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { errorMessage } from "@/lib/api/client"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 
 type SheetProps = {
   /** عنوان زبانه‌ی مرورگر (نام پیش‌فرض فایل PDF)؛ تا رسیدن داده خالی. */

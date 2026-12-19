@@ -16,6 +16,9 @@ import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+from config.modules import discover_modules
+
 REPO_DIR = BASE_DIR.parent
 DATA_DIR = Path(os.environ.get("NIKYAR_DATA_DIR", BASE_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -68,8 +71,9 @@ INSTALLED_APPS = [
     "core.workflow",
     "core.setup",
     "core.monitoring",
-    # ماژول‌های قابل فروش (backend/modules)؛ هسته به آن‌ها وابسته نیست.
-    "modules.hr",
+    # ماژول‌های قابل فروش (backend/modules) خودکار کشف می‌شوند؛ هسته به آن‌ها وابسته نیست و
+    # افزودن ماژول تازه ویرایش این فهرست نمی‌خواهد (config/modules.py، بسته‌ی ۱۶).
+    *discover_modules(BASE_DIR),
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -79,6 +83,8 @@ AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.ModelBackend", "core.ac
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    # قفل تعمیرات پیش از نشست: نوشتن هنگام بازیابی پشتیبان نگه داشته می‌شود (بسته‌ی ۱۳).
+    "core.kernel.maintenance.MaintenanceMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -217,7 +223,7 @@ SPECTACULAR_SETTINGS = {
         "NotificationChannelEnum": "core.notifications.views.CHANNEL_CHOICES",
         "FormVersionStatusEnum": "core.forms.models.FormVersion.Status",
         "FormSubmissionStatusEnum": "core.forms.models.Submission.Status",
-        "EmployeeStatusEnum": "modules.hr.models.Employee.Status",
+        # enum ماژول‌ها را خودشان با nikyar_enum_overrides اعلام می‌کنند (core.kernel.apps).
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",

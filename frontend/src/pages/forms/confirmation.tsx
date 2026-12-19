@@ -4,7 +4,8 @@ import { Section } from "@/components/layout/section"
 import { RichTextView } from "@/components/rich-text"
 import { Button } from "@/components/ui/button"
 import type { Schemas } from "@/lib/api/client"
-import { formatDateTime, toFaDigits } from "@/lib/format"
+import { toFaDigits } from "@/lib/format"
+import { formatDateTime } from "@/lib/jalali"
 import { confirmationHtml } from "./confirmation-text"
 
 /** آنچه صفحه‌ی تأیید از ثبت فرم یا درخواست فرایند لازم دارد. */

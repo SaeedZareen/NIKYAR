@@ -29,7 +29,7 @@ import { MONTHS } from "@/app/work-calendar"
 import { formToWeek, WEEK_LABELS, weekSchema, weekToForm } from "@/pages/admin/settings/work-week"
 import { WorkWeekTable } from "@/pages/admin/settings/work-week-table"
 
-const STEPS = ["شروع", "سازمان", "راهبر سامانه", "روزها و ساعت کاری", "لایسنس"]
+const STEPS = ["شروع", "سازمان", "مدیر سامانه", "روزها و ساعت کاری", "لایسنس"]
 const DEFAULT_WEEK = [0, 1, 2, 3, 4].map((day) => ({ day, start: "08:00", end: "16:00" }))
 
 const startSchema = z.object({ code: schemas.required("کد راه‌اندازی"), mode: z.enum(["org", "demo"]) })
@@ -224,7 +224,7 @@ function StartStep({ form }: { form: UseFormReturn<z.input<typeof startSchema>> 
         render={({ field, id, aria }) => (
           <RadioGroup id={id} value={field.value} onValueChange={field.onChange} className="grid gap-2 sm:grid-cols-2" {...aria}>
             {[
-              { value: "org", icon: Building2, title: "راه‌اندازی سازمان", text: "سامانه‌ی خالی برای کار واقعی: مشخصات سازمان، راهبر سامانه، روزهای کاری و لایسنس." },
+              { value: "org", icon: Building2, title: "راه‌اندازی سازمان", text: "سامانه‌ی خالی برای کار واقعی: مشخصات سازمان، مدیر سامانه، روزهای کاری و لایسنس." },
               { value: "demo", icon: FlaskConical, title: "نسخه‌ی نمایشی", text: "با سازمان، کاربران و واحدهای نمونه برای آشنایی و آزمایش؛ برای کار واقعی نیست." },
             ].map((o) => (
               <label key={o.value} className="flex cursor-pointer gap-3 rounded-lg border p-3 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent">
@@ -304,7 +304,7 @@ function AdminStep({ form }: { form: UseFormReturn<z.input<typeof adminSchema>> 
   )
   return (
     <FieldGroup className="gap-3">
-      <p className="text-2xs text-muted-foreground">راهبر سامانه به همه‌ی بخش‌ها دسترسی دارد و کاربران دیگر را می‌سازد. پس از پایان، با همین حساب وارد می‌شوید.</p>
+      <p className="text-2xs text-muted-foreground">مدیر سامانه به همه‌ی بخش‌ها دسترسی دارد و کاربران دیگر را می‌سازد. پس از پایان، با همین حساب وارد می‌شوید.</p>
       <ErrorSummary errors={form.formState.errors} labels={ADMIN_LABELS} submitCount={form.formState.submitCount} />
       <div className="grid gap-3 sm:grid-cols-2">
         {text("first_name", "نام", true)}

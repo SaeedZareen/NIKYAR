@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test"
-import { collectErrors, expectAccessible, isMobile } from "./helpers"
+import { collectErrors, expectAccessible, isMobile, loginWithTemporaryPassword } from "./helpers"
 
 async function call(page: Page, method: string, url: string, body?: unknown) {
   return page.evaluate(
@@ -68,11 +68,7 @@ function councilBpmn(roleId: number) {
 async function signIn(browser: Browser, info: TestInfo, username: string) {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, ...(info.project.use.viewport ? { viewport: info.project.use.viewport } : {}) })
   const page = await context.newPage()
-  await page.goto("/login")
-  await page.getByLabel("نام کاربری", { exact: true }).fill(username)
-  await page.getByLabel("گذرواژه", { exact: true }).fill(PASSWORD)
-  await page.getByRole("button", { name: "ورود" }).click()
-  await expect(page.getByRole("heading", { level: 1, name: "پیشخوان" })).toBeVisible()
+  await loginWithTemporaryPassword(page, username, PASSWORD)
   return page
 }
 
@@ -81,8 +77,8 @@ test.describe("کارتابل", () => {
     await page.goto("/")
     const role = await call(page, "POST", "/api/auth/roles/", { name: unique("کارپردازی"), permissions: [] })
     const bossName = unique("boss")
-    const boss = await call(page, "POST", "/api/auth/users/", { username: bossName, first_name: "بهرام", last_name: "مدیری", gender: "male", must_change_password: false, password: PASSWORD, roles: [role.id] })
-    await call(page, "POST", "/api/auth/users/", { username: unique("buyer"), first_name: "سارا", last_name: "خریدار", gender: "female", must_change_password: false, password: PASSWORD, roles: [role.id] })
+    const boss = await call(page, "POST", "/api/auth/users/", { username: bossName, first_name: "بهرام", last_name: "مدیری", gender: "male", password: PASSWORD, roles: [role.id] })
+    await call(page, "POST", "/api/auth/users/", { username: unique("buyer"), first_name: "سارا", last_name: "خریدار", gender: "female", password: PASSWORD, roles: [role.id] })
     const form = await call(page, "POST", "/api/forms/", { code: unique("ib").replace(/_/g, "-"), title: "فرم کارتابل", fill_by_everyone: true })
     const fields = [
       { id: "subject", type: "text", label: "موضوع", required: true },
@@ -102,10 +98,31 @@ test.describe("کارتابل", () => {
     await expect(other.getByRole("heading", { level: 1, name: "کارتابل" })).toBeVisible()
     await openTask(other, title)
     await expect(other.getByRole("heading", { level: 1, name: "تأیید مدیر" })).toBeVisible()
-    await expect(other.getByLabel("موضوع", { exact: true })).toHaveValue("میز اداری")
+    // فیلد فقط‌خواندنی مرحله متن ثابت است، نه ورودی غیرفعال (بسته‌ی اصلاحی ۱۷)
+    await expect(other.getByText("میز اداری", { exact: true })).toBeVisible()
     await expect(other.getByRole("group", { name: "مهلت" })).toBeVisible()
-    await expect(other.getByLabel("موضوع", { exact: true })).not.toBeEditable()
+    await expect(other.getByRole("textbox", { name: "موضوع" })).toHaveCount(0) // فقط‌خواندنی متن ثابت است، نه ورودی (بسته‌ی ۱۷)
     await expectAccessible(other)
+
+    // یادداشت تصمیم و پیام گفت‌وگو بی هشدار گم نمی‌شوند (بسته‌ی اصلاحی ۱۷)
+    await other.getByLabel("یادداشت", { exact: true }).fill("یادداشت موقت")
+    await other.getByRole("link", { name: "کارتابل", exact: true }).first().click()
+    const guard = other.getByRole("alertdialog", { name: "تغییرها ذخیره نشده‌اند" })
+    await expect(guard).toBeVisible()
+    await guard.getByRole("button", { name: "انصراف" }).click()
+    await expect(other.getByLabel("یادداشت", { exact: true })).toHaveValue("یادداشت موقت")
+    await other.getByLabel("یادداشت", { exact: true }).click()
+    await other.keyboard.press("Control+A")
+    await other.keyboard.press("Backspace")
+    await expect(other.getByLabel("یادداشت", { exact: true })).toHaveValue("")
+    await other.getByLabel("پیام تازه", { exact: true }).fill("پیام موقت")
+    await other.getByRole("link", { name: "کارتابل", exact: true }).first().click()
+    await expect(guard).toBeVisible()
+    await guard.getByRole("button", { name: "انصراف" }).click()
+    await other.getByLabel("پیام تازه", { exact: true }).click()
+    await other.keyboard.press("Control+A")
+    await other.keyboard.press("Backspace")
+    await expect(other.getByLabel("پیام تازه", { exact: true })).toHaveValue("")
 
     // «رد» بی یادداشت پذیرفته نیست
     await other.getByRole("button", { name: "رد", exact: true }).click()
@@ -144,7 +161,7 @@ test.describe("کارتابل", () => {
     const role = await call(page, "POST", "/api/auth/roles/", { name: unique("کمیسیون"), permissions: [] })
     const names = [unique("m1"), unique("m2")]
     for (const [i, username] of names.entries())
-      await call(page, "POST", "/api/auth/users/", { username, first_name: "عضو", last_name: `کمیسیون ${i + 1}`, gender: "male", must_change_password: false, password: PASSWORD, roles: [role.id] })
+      await call(page, "POST", "/api/auth/users/", { username, first_name: "عضو", last_name: `کمیسیون ${i + 1}`, gender: "male", password: PASSWORD, roles: [role.id] })
     const form = await call(page, "POST", "/api/forms/", { code: unique("cm").replace(/_/g, "-"), title: "فرم کمیسیون", fill_by_everyone: true })
     await call(page, "PATCH", `/api/forms/versions/${form.draft_version}/`, { definition: { sections: [{ id: "s", fields: [{ id: "subject", type: "text", label: "موضوع" }] }] } })
     await call(page, "POST", `/api/forms/versions/${form.draft_version}/publish/`)

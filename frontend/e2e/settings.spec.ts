@@ -23,12 +23,16 @@ test.describe("تنظیمات", () => {
     await expect(summary).toContainText("نشانی وب‌سایت")
     await expectAccessible(page)
 
-    // رفتن به بخش دیگر با تغییرهای ذخیره‌نشده پرسش می‌خواهد.
-    await page.getByRole("navigation", { name: "بخش‌های تنظیمات" }).getByRole("button", { name: "سال مالی" }).click()
+    // رفتن به بخش دیگر با تغییرهای ذخیره‌نشده پرسش می‌خواهد (موبایل: انتخابگر فشرده‌ی بخش‌ها).
+    const goSection = async () => {
+      if (isMobile(page)) await page.getByRole("combobox", { name: "بخش‌های تنظیمات" }).selectOption({ label: "سال مالی" })
+      else await page.getByRole("navigation", { name: "بخش‌های تنظیمات" }).getByRole("button", { name: "سال مالی" }).click()
+    }
+    await goSection()
     const dialog = page.getByRole("alertdialog", { name: "تغییرها ذخیره نشده‌اند" })
     await dialog.getByRole("button", { name: "انصراف" }).click()
     await expect(profile.getByLabel("تلفن", { exact: true })).toHaveValue("88000000")
-    await page.getByRole("navigation", { name: "بخش‌های تنظیمات" }).getByRole("button", { name: "سال مالی" }).click()
+    await goSection()
     await dialog.getByRole("button", { name: "خروج بدون ذخیره" }).click()
     await expect(page).toHaveURL(/section=fiscal-year/)
     await expect(page.getByRole("region", { name: "سال مالی" })).toBeVisible()

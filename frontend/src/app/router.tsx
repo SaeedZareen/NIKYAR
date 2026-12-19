@@ -1,11 +1,12 @@
 import { lazy, Suspense } from "react"
 import { createBrowserRouter } from "react-router"
-import { AppShell } from "@/components/layout/app-shell"
 import { RequireAuth } from "./auth"
-import type { Access } from "./navigation"
+import type { Access } from "./access"
 import { NotFound, PageFallback, RequireAccess, RouteError } from "./route-states"
-// بی بارگذاری تنبل: وابستگی‌هایش با صفحه‌های دیگر مشترک‌اند و هشدار oxlint هر lazy تازه مبنا را می‌شکند.
-import UsersImportPage from "@/pages/admin/users-import-page"
+
+// پوسته و صفحه‌ها تنبل‌اند تا ورود سرد صفحه‌ی ورود، منو و جدول‌ها را نکشد (بسته‌ی اصلاحی ۱۷).
+const AppShell = lazy(() => import("@/components/layout/app-shell").then((m) => ({ default: m.AppShell })))
+const UsersImportPage = lazy(() => import("@/pages/admin/users-import-page"))
 
 const LoginPage = lazy(() => import("@/pages/login-page"))
 const SetupPage = lazy(() => import("@/pages/setup-page"))
@@ -83,7 +84,11 @@ export const router = createBrowserRouter([
       { path: "print/requests/:id", element: page(<RequestPrintPage />) },
       { path: "print/letters/:id", element: page(<LetterPrintPage />) },
       {
-        element: <AppShell />,
+        element: (
+          <Suspense fallback={<PageFallback />}>
+            <AppShell />
+          </Suspense>
+        ),
         children: [
           { index: true, element: page(<HomePage />) },
           { path: "notifications", element: page(<NotificationsPage />) },
