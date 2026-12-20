@@ -118,9 +118,8 @@ jobs:
     name: Browser tests (Playwright, ${{ matrix.project }})
     runs-on: ubuntu-latest
     # هر اندازه جاب و پایگاه داده‌ی تازه‌ی خودش را دارد (بسته‌ی اصلاحی ۱۲) تا داده و تنظیمات
-    # اندازه‌ی قبلی انباشته نشود؛ restore هم جاب جدا دارد. تا اولین اجرای سبز کامل در CI
-    # این جاب فقط گزارش می‌دهد؛ پس از آن continue-on-error حذف شود.
-    continue-on-error: true
+    # اندازه‌ی قبلی انباشته نشود؛ restore هم جاب جدا دارد. هر چهار جاب در CI سبز شدند
+    # (2026-12-19)، پس این جاب مسدودکننده است.
     strategy:
       fail-fast: false
       matrix:
