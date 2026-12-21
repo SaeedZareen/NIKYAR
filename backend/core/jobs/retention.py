@@ -41,9 +41,7 @@ def run(now=None) -> dict[str, int]:
     result["quick_actions"] = QuickAction.objects.filter(Q(expires_at__lt=now) | Q(used_at__isnull=False)).delete()[0]
     # نشانه‌ی پیگیری باطل‌شده‌ی کهنه پاک می‌شود (پاسخش با ناموجود یکی است)؛ نشانه‌ی اصالت
     # باطل‌شده می‌ماند تا صفحه‌ی سند چاپی برای همیشه «باطل‌شده» بگوید، نه «پیدا نشد».
-    result["public_tokens"] = PublicToken.objects.filter(
-        purpose=PublicToken.Purpose.TRACKING, revoked_at__lt=cutoff(system["public_code_days"])
-    ).delete()[0]
+    result["public_tokens"] = PublicToken.objects.filter(purpose=PublicToken.Purpose.TRACKING, revoked_at__lt=cutoff(system["public_code_days"])).delete()[0]
 
     drafts = Request.objects.filter(status=Request.Status.DRAFT, updated_at__lt=cutoff(system["request_draft_days"])).select_related("version__form_version")
     removed = 0

@@ -222,13 +222,24 @@ def test_submission_and_letter_documents(people, client_for, db):
     doc_form = Form.objects.create(code="doc-form", title="فرم سند", fill_by_everyone=True)
     version = FormVersion.objects.create(form=doc_form, number=1, status=FormVersion.Status.PUBLISHED, definition={"sections": []})
     sub = Submission.objects.create(
-        form=doc_form, version=version, status=Submission.Status.SUBMITTED, data={"x": "محرمانه"},
-        created_by=people["clerk"], submitted_at=timezone.now(), number="ث-۱",
+        form=doc_form,
+        version=version,
+        status=Submission.Status.SUBMITTED,
+        data={"x": "محرمانه"},
+        created_by=people["clerk"],
+        submitted_at=timezone.now(),
+        number="ث-۱",
     )
     kind = LookupItem.objects.get(list__code="employment-type", code="permanent")
     employee = Employee.objects.create(
-        first_name="رضا", last_name="احمدی", national_code="0012345678", personnel_code="1001",
-        gender="male", hire_date=timezone.localdate(), employment_type=kind, user=people["clerk"],
+        first_name="رضا",
+        last_name="احمدی",
+        national_code="0012345678",
+        personnel_code="1001",
+        gender="male",
+        hire_date=timezone.localdate(),
+        employment_type=kind,
+        user=people["clerk"],
     )
     letter = Letter.objects.create(employee=employee, kind="employment", number="ن-۱", issued_on=timezone.localdate(), body="متن محرمانه‌ی نامه")
     enable_docs()
@@ -271,8 +282,14 @@ def test_disabled_module_letter_not_visible(people, client_for, monkeypatch):
 
     kind = LookupItem.objects.get(list__code="employment-type", code="permanent")
     employee = Employee.objects.create(
-        first_name="رضا", last_name="احمدی", national_code="0012345679", personnel_code="1002",
-        gender="male", hire_date=timezone.localdate(), employment_type=kind, user=people["clerk"],
+        first_name="رضا",
+        last_name="احمدی",
+        national_code="0012345679",
+        personnel_code="1002",
+        gender="male",
+        hire_date=timezone.localdate(),
+        employment_type=kind,
+        user=people["clerk"],
     )
     letter = Letter.objects.create(employee=employee, kind="employment", number="ن-۲", issued_on=timezone.localdate(), body="متن")
     enable_docs()

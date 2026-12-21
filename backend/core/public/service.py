@@ -93,11 +93,7 @@ def _org() -> dict:
 
 
 def _active(purpose: str, kind: str, subject_id: int) -> PublicToken | None:
-    return (
-        PublicToken.objects.filter(purpose=purpose, subject_kind=kind, subject_id=subject_id, revoked_at__isnull=True)
-        .order_by("-created_at", "-pk")
-        .first()
-    )
+    return PublicToken.objects.filter(purpose=purpose, subject_kind=kind, subject_id=subject_id, revoked_at__isnull=True).order_by("-created_at", "-pk").first()
 
 
 def _revoke(purpose: str, kind: str, subject_id: int) -> None:

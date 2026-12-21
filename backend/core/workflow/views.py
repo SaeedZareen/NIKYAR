@@ -371,9 +371,7 @@ class RequestSerializer(serializers.ModelSerializer):
     data = serializers.DictField(read_only=True)
 
     current_step = serializers.SerializerMethodField(help_text="عنوان مرحله‌های منتظر (درخواست در جریان)")
-    tracking_code = serializers.SerializerMethodField(
-        help_text="کد پیگیری عمومی؛ فقط در پاسخ همان ارسال نهایی که صادر شده، وگرنه خالی (متن کد ذخیره نمی‌شود)"
-    )
+    tracking_code = serializers.SerializerMethodField(help_text="کد پیگیری عمومی؛ فقط در پاسخ همان ارسال نهایی که صادر شده، وگرنه خالی (متن کد ذخیره نمی‌شود)")
 
     class Meta:
         model = Request
