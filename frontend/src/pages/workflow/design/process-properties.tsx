@@ -307,6 +307,105 @@ function SaveSubmissionEditor({ id, fields, value, onChange }: { id: string; fie
   )
 }
 
+/**
+ * «فراخوانی بیرونی» (6.10 گام دوم): مقصد از مقصدهای تعریف‌شده‌ی سازمان در «اتصال بیرونی»
+ * (نشانی آزاد نیست)، نگاشت فیلدهای فرم به بدنه، و خواندن پاسخ برای پر کردن یک فیلد ساده.
+ * اجرا در پس‌زمینه با تلاش دوباره است و درخواست منتظر پاسخ نمی‌ماند.
+ */
+function ExternalCallEditor({ id, fields, value, onChange }: { id: string; fields: FieldDef[]; value?: Rule; onChange: (r: Rule) => void }) {
+  const destinations =
+    useQuery({ queryKey: ["workflow", "external-destinations"], queryFn: () => unwrap(api.GET("/api/workflow/processes/external-destinations/")), staleTime: 60_000 }).data ?? []
+  const map = (value?.map as Record<string, string> | undefined) ?? {}
+  const set = (patch: Record<string, unknown>) => onChange({ ...value, type: "external_call", ...patch })
+  const mappable = fields.filter((f) => !UNMAPPABLE.has(f.type))
+  const settable = fields.filter((f) => SETTABLE.has(f.type))
+  const entries = Object.entries(map)
+  const addRow = () => {
+    let n = entries.length + 1
+    while (`field${n}` in map) n += 1
+    set({ map: { ...map, [`field${n}`]: mappable[0]?.id ?? "" } })
+  }
+  return (
+    <>
+      <p className="text-2xs text-muted-foreground">
+        وقتی درخواست به این اقدام برسد، نیک‌یار در پس‌زمینه و با امضای همان مقصد به نرم‌افزار بیرونی خبر می‌دهد و درخواست جلو می‌رود؛ منتظر پاسخ نمی‌ماند و مقصد خاموش تأیید مرحله‌ی قبل را گیر نمی‌اندازد. نتیجه روی خود درخواست و در «اتصال بیرونی» دیده می‌شود.
+      </p>
+      <Row id={`${id}-destination`} label="مقصد" help="مقصدها در «نگه‌داری سامانه › اتصال بیرونی» ساخته می‌شوند؛ نشانی آزاد در هر فرایند نیست. مقصد غیرفعال هنگام انتشار گرفته می‌شود.">
+        <SearchPicker
+          id={`${id}-destination`}
+          options={destinations.map((d) => ({ value: String(d.id), label: d.is_active ? d.name : `${d.name} (غیرفعال)` }))}
+          value={String(value?.destination ?? "")}
+          onChange={(v) => set({ destination: Number(v) })}
+          placeholder="انتخاب مقصد"
+          emptyText="مقصدی ساخته نشده است؛ اول در «اتصال بیرونی» مقصد بسازید."
+        />
+      </Row>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-xs font-medium">نگاشت فیلدها به بدنه‌ی فراخوانی</legend>
+        <p className="text-2xs text-muted-foreground">فقط همین فیلدها بیرون می‌روند. کلید بدنه لاتین است (مثل total) و فیلد فرم مقدارش را می‌دهد.</p>
+        {entries.map(([key, source], i) => (
+          <div key={i} className="flex items-end gap-1.5">
+            <div className="w-28 shrink-0">
+              <CommitInput
+                id={`${id}-map-key-${i}`}
+                aria-label={`کلید بدنه‌ی ${i + 1}`}
+                dir="ltr"
+                value={key}
+                onCommit={(next) => {
+                  const renamed = next.trim()
+                  if (!renamed || renamed === key) return
+                  const copy = { ...map }
+                  delete copy[key]
+                  copy[renamed] = source
+                  set({ map: copy })
+                }}
+              />
+            </div>
+            <div className="min-w-0 flex-1">
+              <Pick
+                id={`${id}-map-source-${i}`}
+                aria-label={`فیلد فرم برای ${key}`}
+                value={source}
+                onChange={(v) => set({ map: { ...map, [key]: v } })}
+                options={Object.fromEntries(mappable.map((f) => [f.id, f.label ?? f.id]))}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`حذف نگاشت ${key}`}
+              onClick={() => {
+                const copy = { ...map }
+                delete copy[key]
+                set({ map: copy })
+              }}
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        ))}
+        <Button type="button" variant="outline" size="sm" className="self-start" disabled={mappable.length === 0} onClick={addRow}>
+          <Plus /> افزودن فیلد به بدنه
+        </Button>
+      </fieldset>
+      <Row id={`${id}-response-field`} label="پر کردن فیلد از پاسخ (اختیاری)" help="اگر نرم‌افزار مقصد در پاسخ JSON مقداری برگرداند، همان مقدار این فیلد ساده را پر می‌کند. پاسخ ناخوانا یا ناهم‌نوع، فراخوانی را ناموفق می‌کند و فیلد دست نمی‌خورد.">
+        <Pick
+          id={`${id}-response-field`}
+          value={String(value?.response_field ?? "__none")}
+          onChange={(v) => set({ response_field: v === "__none" ? undefined : v, response_path: v === "__none" ? undefined : value?.response_path })}
+          options={{ __none: "—", ...Object.fromEntries(settable.map((f) => [f.id, f.label ?? f.id])) }}
+        />
+      </Row>
+      {!!value?.response_field && (
+        <Row id={`${id}-response-path`} label="مسیر مقدار در پاسخ" help="مثل data.code؛ خالی یعنی خود پاسخ یک مقدار ساده است.">
+          <CommitInput id={`${id}-response-path`} dir="ltr" value={String(value?.response_path ?? "")} onCommit={(v) => set({ response_path: v.trim() || undefined })} />
+        </Row>
+      )}
+    </>
+  )
+}
+
 type Wait = { value?: number; unit?: "days" | "hours"; field?: string }
 
 /** زمان انتظار: چند روز یا ساعت کاری، یا تا تاریخی که در فرم آمده. */
@@ -507,6 +606,7 @@ function ActionEditor({ id, actions, fields, tasks, value, onChange }: { id: str
         </>
       )}
       {kind === "save_submission" && <SaveSubmissionEditor id={id} fields={fields} value={value} onChange={onChange} />}
+      {kind === "external_call" && <ExternalCallEditor id={id} fields={fields} value={value} onChange={onChange} />}
       {(actions.find((a) => a.code === kind)?.params.length ?? 0) > 0 && (
         <ParamsEditor id={id} params={actions.find((a) => a.code === kind)!.params as ActionParam[]} fields={fields} value={value} onChange={onChange} />
       )}

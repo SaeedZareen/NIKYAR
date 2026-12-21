@@ -162,6 +162,12 @@ class TargetFormFieldSerializer(serializers.Serializer):
     required = serializers.BooleanField()
 
 
+class ExternalDestinationSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    is_active = serializers.BooleanField()
+
+
 class TargetFormSerializer(serializers.Serializer):
     code = serializers.CharField()
     title = serializers.CharField()
@@ -230,6 +236,15 @@ class ProcessViewSet(AuditedModelViewSet):
                 for f in form_engine.value_fields(definition)
             ]
             rows.append({"code": form.code, "title": form.title, "fields": fields})
+        return Response(rows)
+
+    @extend_schema(responses=ExternalDestinationSerializer(many=True))
+    @action(detail=False, url_path="external-destinations")
+    def external_destinations(self, request):
+        """مقصدهای تعریف‌شده‌ی سازمان برای اقدام «فراخوانی بیرونی»؛ فقط نام و فعال بودن، بی نشانی و راز."""
+        from core.integrations.models import WebhookDestination
+
+        rows = [{"id": d.pk, "name": d.name, "is_active": d.is_active} for d in WebhookDestination.objects.all()]
         return Response(rows)
 
     @extend_schema(responses=ActionTypeSerializer(many=True))
@@ -473,6 +488,19 @@ class TrackingCodeSerializer(serializers.Serializer):
     code = serializers.CharField()
 
 
+class ExternalCallStateSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    destination_name = serializers.CharField()
+    status = serializers.CharField()
+    status_label = serializers.CharField()
+    attempts = serializers.IntegerField()
+    last_status_code = serializers.IntegerField(allow_null=True)
+    last_error = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    delivered_at = serializers.DateTimeField(allow_null=True)
+
+
 class RequestTrackSerializer(RequestSerializer):
     """درخواست با زمینه‌ی صفحه‌ی پیگیری (tracking.context)."""
 
@@ -486,6 +514,7 @@ class RequestTrackSerializer(RequestSerializer):
     can_cancel = serializers.BooleanField()
     can_manage = serializers.BooleanField(help_text="کاربر این درخواست در جریان را مدیریت می‌کند")
     public_tracking = PublicTrackingSerializer(help_text="کد پیگیری عمومی (6.9)")
+    external_calls = ExternalCallStateSerializer(many=True, help_text="فراخوانی‌های بیرونی این درخواست (6.10 گام دوم)")
     steps = ManageStepSerializer(many=True, help_text="مرحله‌های گذشته برای «ارسال به مرحله»")
 
     class Meta(RequestSerializer.Meta):
@@ -501,6 +530,7 @@ class RequestTrackSerializer(RequestSerializer):
             "can_cancel",
             "can_manage",
             "public_tracking",
+            "external_calls",
             "steps",
         ]
         read_only_fields = fields

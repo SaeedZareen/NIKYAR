@@ -234,7 +234,7 @@ def _compiled(version: ProcessVersion):
 
 @lru_cache(maxsize=64)
 def _compile(text: str, form_definition: str):
-    definition = bpmn.check(text, json.loads(form_definition), deadlocks=False)
+    definition = bpmn.check(text, json.loads(form_definition), deadlocks=False, publish=False)
     return bpmn.spec_parser(text, definition.process_id), definition
 
 
@@ -245,7 +245,8 @@ def _engine(request: Request) -> SafeScriptEngine:
 
     def run_action(task, operation_name):
         config = definition.actions[task.task_spec.bpmn_id]
-        actions[config["type"]].run(SimpleNamespace(request=request, data=task.data), config)
+        context = SimpleNamespace(request=request, data=task.data, element=task.task_spec.bpmn_id, title=task.task_spec.bpmn_name or "")
+        actions[config["type"]].run(context, config)
 
     def timer(task) -> str:
         """پایان انتظار مرحله‌ی زمان‌بندی: n روز یا ساعت کاری از حالا، یا آغاز روزِ تاریخ یک فیلد فرم (رویداد «انتظار» در تاریخچه)."""
@@ -287,11 +288,15 @@ def fire_timers(now=None) -> int:
             request = Request.objects.select_for_update().get(pk=pk)
             if request.status != Request.Status.RUNNING or request.wake_at is None or request.wake_at > now:
                 continue
+            from core.integrations import service as integrations
+
+            before = integrations.request_snapshot(request)
             workflow = _load(request)
             workflow.refresh_waiting_tasks()
             _advance(request, workflow)
             _save(request, workflow)
             request.save()
+            integrations.emit_request_change(request, before)
             fired += 1
     return fired
 
@@ -383,6 +388,10 @@ def save_request(*, user, data: dict, submit: bool, process: Process | None = No
         request.save()
         if submit:
             _submit(request, definition, behalf)
+            # رویداد وب‌هوک در همان تراکنش ارسال ثبت می‌شود (outbox، 6.10)
+            from core.integrations import service as integrations
+
+            integrations.emit_request_created(request)
     return request
 
 
@@ -500,6 +509,9 @@ def complete(task: Task, user, decision: str, comment: str = "", data: dict | No
     with transaction.atomic():
         request = Request.objects.select_for_update().get(pk=task.request_id)
         check_process_module(request.process)
+        from core.integrations import service as integrations
+
+        before = integrations.request_snapshot(request)
         task = Task.objects.select_for_update().get(pk=task.pk)
         if task.status != Task.Status.OPEN:
             raise BusinessError("این کار پیش‌تر انجام شده است.")
@@ -522,6 +534,7 @@ def complete(task: Task, user, decision: str, comment: str = "", data: dict | No
             ready.check(request)
         if task.completion == Task.Completion.ALL and not _vote(request, task, user, principal, chosen, definition, comment):
             request.save()
+            integrations.emit_request_change(request, before)
             return request
         workflow = _load(request)
         spiff_task = workflow.get_task_from_id(task.spiff_id)
@@ -531,6 +544,7 @@ def complete(task: Task, user, decision: str, comment: str = "", data: dict | No
         _advance(request, workflow)
         _save(request, workflow)
         request.save()
+        integrations.emit_request_change(request, before)
     return request
 
 
@@ -552,6 +566,9 @@ def auto_complete(task: Task, decision: str, comment: str) -> None:
         task = Task.objects.select_for_update().get(pk=task.pk)
         if task.status != Task.Status.OPEN or request.status != Request.Status.RUNNING:
             return
+        from core.integrations import service as integrations
+
+        before = integrations.request_snapshot(request)
         workflow = _load(request)
         spiff_task = workflow.get_task_from_id(task.spiff_id)
         if spiff_task is not None:
@@ -560,6 +577,7 @@ def auto_complete(task: Task, decision: str, comment: str) -> None:
         _advance(request, workflow)
         _save(request, workflow)
         request.save()
+        integrations.emit_request_change(request, before)
 
 
 def _apply_step_data(request: Request, task: Task, data: dict, user) -> None:

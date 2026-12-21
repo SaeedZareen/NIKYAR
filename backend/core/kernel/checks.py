@@ -150,7 +150,7 @@ def _check_registry(configs) -> list:
             _check_ref(errors, path, f"enum سند API «{name}» ({label(config)})", callable_required=False)
 
     for spec, config in _specs(configs, "nikyar_workflow_actions"):
-        if not callable(spec.check) or not callable(spec.run):
+        if not callable(spec.check) or not callable(spec.run) or (spec.check_publish is not None and not callable(spec.check_publish)):
             errors.append(_err("E002", f"اقدام گردش کار «{spec.code}» ({label(config)}) تابع بررسی/اجرا ندارد."))
 
     for spec, _ in _specs(configs, "nikyar_notifications"):

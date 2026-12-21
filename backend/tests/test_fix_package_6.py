@@ -170,7 +170,8 @@ def _assert_error_shape(body, code=None):
 
 @pytest.mark.django_db
 def test_unknown_api_route_is_persian_json_404(api):
-    for url in ("/api/does-not-exist/", "/api/settings/numbering/", "/api/v1/forms/"):
+    # /api/v1/ از 6.10 سطح بیرونی واقعی است؛ مسیر ناموجود زیر آن هم JSON فارسی می‌گیرد
+    for url in ("/api/does-not-exist/", "/api/settings/numbering/", "/api/v1/does-not-exist/"):
         response = api.get(url)
         assert response.status_code == 404, url
         assert response["Content-Type"].startswith("application/json")

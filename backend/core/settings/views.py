@@ -1,10 +1,14 @@
 from rest_framework import generics, serializers
 from rest_framework.response import Response
 
-from core.kernel.api import HasPerm
+from core.kernel.api import HasPerm, has_perm
 from core.kernel.registry import settings_sections
 
 from . import service
+
+# بخشی که مجوز خودش را دارد و با settings.manage باز نمی‌شود (اتصال بیرونی، 6.10:
+# روشن‌کردنش فقط با integrations.manage است و فرم آن در صفحه‌ی خودش است)
+SECTION_PERMISSIONS = {"integrations": "integrations.manage"}
 
 
 class SectionInfoSerializer(serializers.Serializer):
@@ -24,8 +28,12 @@ class SectionListView(generics.ListAPIView):
     def get_queryset(self):
         from core.licensing.service import module_enabled
 
-        # بخش ماژولی که در لایسنس نیست دیده نمی‌شود
-        return [s for s in settings_sections() if module_enabled(service.module_of(s.code))]
+        # بخش ماژولی که در لایسنس نیست دیده نمی‌شود؛ بخش با مجوز جدا فقط برای دارنده‌ی همان مجوز
+        return [
+            s
+            for s in settings_sections()
+            if module_enabled(service.module_of(s.code)) and (s.code not in SECTION_PERMISSIONS or has_perm(self.request.user, SECTION_PERMISSIONS[s.code]))
+        ]
 
 
 class SectionView(generics.GenericAPIView):
@@ -47,5 +55,10 @@ class SectionView(generics.GenericAPIView):
 def section_view(code: str):
     name = "".join(part.title() for part in code.split("-")) + "SettingsView"
     # نمای هر بخش به برنامه‌ی اعلام‌کننده‌اش نسبت داده می‌شود تا HasPerm لایسنس ماژول آن را هم بسنجد.
-    attrs = {"section": code, "serializer_class": service.serializer_class(code), "__module__": service.section(code).serializer.rsplit(".", 1)[0]}
+    attrs = {
+        "section": code,
+        "serializer_class": service.serializer_class(code),
+        "__module__": service.section(code).serializer.rsplit(".", 1)[0],
+        "perms": {"*": SECTION_PERMISSIONS.get(code, "settings.manage")},
+    }
     return type(name, (SectionView,), attrs)

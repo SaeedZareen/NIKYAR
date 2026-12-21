@@ -159,6 +159,9 @@ api = [
     path("forms/", include("core.forms.urls")),
     path("workflow/", include("core.workflow.urls")),
     path("public/", include("core.public.urls")),
+    path("integrations/", include("core.integrations.urls")),
+    # سطح بیرونی جدا برای نرم‌افزارهای دیگر (6.10): قرارداد v1، نه API رابط کاربری
+    path("v1/", include("core.integrations.urls_v1")),
     *module_api_patterns(),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),

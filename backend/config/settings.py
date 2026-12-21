@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     "core.forms",
     "core.workflow",
     "core.public",
+    "core.integrations",
     "core.setup",
     "core.monitoring",
     # ماژول‌های قابل فروش (backend/modules) خودکار کشف می‌شوند؛ هسته به آن‌ها وابسته نیست و
@@ -224,6 +225,7 @@ SPECTACULAR_SETTINGS = {
         "NotificationChannelEnum": "core.notifications.views.CHANNEL_CHOICES",
         "FormVersionStatusEnum": "core.forms.models.FormVersion.Status",
         "FormSubmissionStatusEnum": "core.forms.models.Submission.Status",
+        "WebhookDeliveryStatusEnum": "core.integrations.models.WebhookDelivery.Status",
         # enum ماژول‌ها را خودشان با nikyar_enum_overrides اعلام می‌کنند (core.kernel.apps).
     },
     "POSTPROCESSING_HOOKS": [

@@ -77,6 +77,9 @@ def exception_handler_fa(exc, context):
 
     if isinstance(exc, BusinessError):
         response.data = {"detail": str(exc.detail), "fields": exc.fields}
+    elif hasattr(exc, "fields"):
+        # خطای با پیام فیلد و کد ماشینی ثابت (مثل سطح بیرونی v1): هر دو می‌مانند
+        response.data = {"detail": str(exc.detail), "fields": exc.fields}
     elif isinstance(exc, exceptions.ValidationError):
         data = exc.detail if isinstance(exc.detail, dict) else {"non_field_errors": exc.detail}
         fields = {name: _first_message(msgs) for name, msgs in data.items() if name != "non_field_errors"}

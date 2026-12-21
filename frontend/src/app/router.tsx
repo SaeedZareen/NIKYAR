@@ -57,6 +57,7 @@ const JobsPage = lazy(() => import("@/pages/admin/jobs-page"))
 const HealthPage = lazy(() => import("@/pages/admin/health-page"))
 const LicensePage = lazy(() => import("@/pages/admin/license-page"))
 const SettingsPage = lazy(() => import("@/pages/admin/settings/settings-page"))
+const IntegrationsPage = lazy(() => import("@/pages/admin/integrations-page"))
 const DataTablePage = lazy(() => import("@/pages/ui-kit/data-table-page"))
 const EmployeePage = lazy(() => import("@/pages/ui-kit/employee-page"))
 const KitFormsPage = lazy(() => import("@/pages/ui-kit/forms-page"))
@@ -135,6 +136,7 @@ export const router = createBrowserRouter([
           { path: "admin/health", element: page(<HealthPage />, "monitoring.view") },
           { path: "admin/license", element: page(<LicensePage />, "license.manage") },
           { path: "admin/settings", element: page(<SettingsPage />, "settings.manage") },
+          { path: "admin/integrations", element: page(<IntegrationsPage />, "integrations.manage") },
           { path: "ui-kit/data-table", element: page(<DataTablePage />, "superuser") },
           { path: "ui-kit/data-table/:id", element: page(<EmployeePage />, "superuser") },
           { path: "ui-kit/forms", element: page(<KitFormsPage />, "superuser") },

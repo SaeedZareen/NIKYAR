@@ -107,11 +107,12 @@ def parse_xml(text: str):
         raise BusinessError("فایل فرایند خوانا نیست؛ فایل BPMN درست انتخاب کنید.", {"bpmn": "فایل BPMN خوانا نیست."}) from None
 
 
-def check(text: str, form_definition: dict, *, deadlocks: bool = True) -> Definition:
+def check(text: str, form_definition: dict, *, deadlocks: bool = True, publish: bool = True) -> Definition:
     """بررسی کامل برای انتشار: ساختار، عنصرهای مجاز، ویژگی‌ها، شرط‌ها و تجزیه‌ی SpiffWorkflow.
 
-    deadlocks=False برای اجرای نسخه‌ی پیش‌تر منتشرشده است: چک بن‌بست انتشار نباید درخواست در جریان
-    نسخه‌ی قدیمی را از کار بیندازد؛ آن‌ها را سقف گام موتور و آشکارساز گیرکرده پوشش می‌دهند.
+    deadlocks=False و publish=False برای اجرای نسخه‌ی پیش‌تر منتشرشده است: چک بن‌بست و سنجش
+    وضعیت زنده‌ی اقدام‌ها (check_publish، مثل مقصد غیرفعال‌شده‌ی فراخوانی بیرونی) نباید درخواست
+    در جریان نسخه‌ی قدیمی را از کار بیندازد؛ بن‌بست را سقف گام موتور و آشکارساز گیرکرده پوشش می‌دهند.
     """
     types = {f["id"]: f["type"] for f in form_engine.value_fields(form_definition)}
     user_fields = {k for k, t in types.items() if t == "user"}
@@ -216,7 +217,7 @@ def check(text: str, form_definition: dict, *, deadlocks: bool = True) -> Defini
                 errors.setdefault(nid, f"«{label}»: {message}")
             definition.waits[nid] = props.get("wait") or {}
         if tag == "serviceTask":
-            message = _check_action(node, props.get("action"), actions, form_definition, user_tasks)
+            message = _check_action(node, props.get("action"), actions, form_definition, user_tasks, publish=publish)
             if message:
                 errors.setdefault(nid, f"«{label}»: {message}")
             definition.actions[nid] = props.get("action")
@@ -250,7 +251,7 @@ def check(text: str, form_definition: dict, *, deadlocks: bool = True) -> Defini
     return definition
 
 
-def _check_action(node, config, actions: dict, form_definition: dict, user_tasks: set[str]) -> str | None:
+def _check_action(node, config, actions: dict, form_definition: dict, user_tasks: set[str], *, publish: bool = True) -> str | None:
     operator = node.xpath("./bpmn:extensionElements/spiffworkflow:serviceTaskOperator", namespaces=NS)
     if len(operator) != 1 or operator[0].get("id") != OPERATOR:
         return "اقدام خودکار باید از اقدام‌های نیک‌یار انتخاب شود."
@@ -259,7 +260,11 @@ def _check_action(node, config, actions: dict, form_definition: dict, user_tasks
     to = config.get("to")
     if isinstance(to, dict) and to.get("type") == "actor_manager" and to.get("element") not in user_tasks:
         return "مرحله‌ای که مدیر انجام‌دهنده‌اش گیرنده است، در این فرایند نیست."
-    return actions[config["type"]].check(config, form_definition)
+    action = actions[config["type"]]
+    message = action.check(config, form_definition)
+    if message is None and publish and action.check_publish is not None:
+        message = action.check_publish(config, form_definition)
+    return message
 
 
 def _check_timer(node) -> str | None:
