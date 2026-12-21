@@ -108,7 +108,17 @@ def spa(request, path=""):
     response = FileResponse(index.open("rb"), content_type="text/html; charset=utf-8")
     response["Content-Security-Policy"] = _content_security_policy(index.stat().st_mtime)
     response["Permissions-Policy"] = PERMISSIONS_POLICY
+    if path.startswith(("track", "verify/", "quick/")):
+        # صفحه‌ی عمومی نمایه نشود و ارجاع‌دهنده نشانه را به سایت دیگری لو ندهد (6.9)
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+def robots(request):
+    from django.http import HttpResponse
+
+    return HttpResponse("User-agent: *\nDisallow: /track\nDisallow: /verify/\nDisallow: /quick/\n", content_type="text/plain")
 
 
 def module_api_patterns():
@@ -148,6 +158,7 @@ api = [
     path("license/", include("core.licensing.urls")),
     path("forms/", include("core.forms.urls")),
     path("workflow/", include("core.workflow.urls")),
+    path("public/", include("core.public.urls")),
     *module_api_patterns(),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
@@ -173,5 +184,6 @@ def handler500(request):
 urlpatterns = [
     path("api/", include(api)),
     path("manifest.webmanifest", manifest, name="manifest"),
+    path("robots.txt", robots, name="robots"),
     re_path(r"^(?!api/|static/).*$", spa, name="spa"),
 ]

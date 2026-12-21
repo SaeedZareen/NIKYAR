@@ -30,6 +30,7 @@ const schema = z.object({
   description: z.string().trim().max(500, "حداکثر ۵۰۰ نویسه."),
   is_active: z.boolean(),
   start_by_everyone: z.boolean(),
+  public_tracking: z.boolean(),
   start_roles: z.array(z.string()),
   admin_roles: z.array(z.string()),
   on_behalf_roles: z.array(z.string()),
@@ -45,6 +46,7 @@ const LABELS = {
   description: "توضیح",
   is_active: "فعال",
   start_by_everyone: "همه‌ی کاربران شروع کنند",
+  public_tracking: "پیگیری عمومی با کد",
   start_roles: "نقش‌های شروع‌کننده",
   admin_roles: "مدیران فرایند",
   on_behalf_roles: "ثبت به نام دیگری",
@@ -67,6 +69,7 @@ export function ProcessSheet({ process, open, onOpenChange }: { process: Process
     description: process?.description ?? "",
     is_active: process?.is_active ?? true,
     start_by_everyone: process?.start_by_everyone ?? false,
+    public_tracking: process?.public_tracking ?? false,
     start_roles: (process?.start_roles ?? []).map(String),
     admin_roles: (process?.admin_roles ?? []).map(String),
     on_behalf_roles: (process?.on_behalf_roles ?? []).map(String),
@@ -85,6 +88,7 @@ export function ProcessSheet({ process, open, onOpenChange }: { process: Process
         description: v.description,
         is_active: v.is_active,
         start_by_everyone: v.start_by_everyone,
+        public_tracking: v.public_tracking,
         start_roles: v.start_roles.map(Number),
         admin_roles: v.admin_roles.map(Number),
         on_behalf_roles: v.on_behalf_roles.map(Number),
@@ -165,6 +169,13 @@ export function ProcessSheet({ process, open, onOpenChange }: { process: Process
           name="start_by_everyone"
           label={LABELS.start_by_everyone}
           description="خاموش: فقط دارندگان «نقش‌های شروع‌کننده» درخواست تازه می‌سازند."
+          render={({ field, id, aria }) => <Switch id={id} checked={field.value} onCheckedChange={field.onChange} {...aria} />}
+        />
+        <FormField
+          control={form.control}
+          name="public_tracking"
+          label={LABELS.public_tracking}
+          description="متقاضی هنگام ارسال کد پیگیری می‌گیرد و بدون ورود فقط وضعیت کلی درخواست را در صفحه‌ی «پیگیری درخواست» می‌بیند؛ نام و فیلد و مبلغ و مرحله دیده نمی‌شود. پیش‌فرض خاموش است و برای هر فرایند جدا روشن می‌شود."
           render={({ field, id, aria }) => <Switch id={id} checked={field.value} onCheckedChange={field.onChange} {...aria} />}
         />
         {!everyone && (

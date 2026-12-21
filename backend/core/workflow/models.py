@@ -28,6 +28,8 @@ class Process(models.Model):
     form = models.ForeignKey("forms.Form", verbose_name="فرم اصلی", on_delete=models.PROTECT, related_name="processes")
     is_active = models.BooleanField("فعال", default=True)
     start_by_everyone = models.BooleanField("همه‌ی کاربران شروع کنند", default=False)
+    # پیگیری عمومی درخواست با کد متقاضی (6.9)؛ پیش‌فرض خاموش، برای هر فرایند جدا
+    public_tracking = models.BooleanField("پیگیری عمومی با کد", default=False)
     start_roles = models.ManyToManyField("accounts.Role", verbose_name="نقش‌های شروع‌کننده", blank=True, related_name="+")
     admin_roles = models.ManyToManyField("accounts.Role", verbose_name="مدیران فرایند", blank=True, related_name="+")
     # دارندگان این نقش‌ها درخواست را به نام کاربر دیگری هم ثبت می‌کنند (مثلاً دبیرخانه برای مدیر)

@@ -103,6 +103,13 @@ class WorkflowConfig(AppConfig):
             },
         ),
         NotificationKind(
+            code="workflow.tracking_code",
+            title="کد پیگیری عمومی درخواست",
+            # متن کد در اعلان نمی‌آید تا در پایگاه ننشیند؛ متقاضی آن را در صفحه‌ی درخواست می‌بیند
+            template="درخواست «{process}» شماره‌ی {number} ثبت شد و کد پیگیری عمومی آن صادر شد؛ کد را در صفحه‌ی درخواست ببینید و برای پیگیری بدون ورود نگه دارید.",
+            placeholders={"process": TASK_PLACEHOLDERS["process"], "number": TASK_PLACEHOLDERS["number"]},
+        ),
+        NotificationKind(
             code="workflow.message",
             title="اعلان اقدام خودکار فرایند",
             template="{text}",

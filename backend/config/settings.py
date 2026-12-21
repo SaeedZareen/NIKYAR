@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "core.licensing",
     "core.forms",
     "core.workflow",
+    "core.public",
     "core.setup",
     "core.monitoring",
     # ماژول‌های قابل فروش (backend/modules) خودکار کشف می‌شوند؛ هسته به آن‌ها وابسته نیست و

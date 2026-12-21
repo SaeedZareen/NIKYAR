@@ -55,6 +55,7 @@ class ProcessSerializer(serializers.ModelSerializer):
             "form_title",
             "is_active",
             "start_by_everyone",
+            "public_tracking",
             "start_roles",
             "admin_roles",
             "on_behalf_roles",
@@ -370,6 +371,7 @@ class RequestSerializer(serializers.ModelSerializer):
     data = serializers.DictField(read_only=True)
 
     current_step = serializers.SerializerMethodField(help_text="عنوان مرحله‌های منتظر (درخواست در جریان)")
+    tracking_code = serializers.SerializerMethodField(help_text="کد پیگیری عمومی؛ فقط در پاسخ همان ارسال نهایی که صادر شده، وگرنه خالی (متن کد ذخیره نمی‌شود)")
 
     class Meta:
         model = Request
@@ -390,8 +392,12 @@ class RequestSerializer(serializers.ModelSerializer):
             "submitted_at",
             "finished_at",
             "current_step",
+            "tracking_code",
         ]
         read_only_fields = fields
+
+    def get_tracking_code(self, obj) -> str:
+        return getattr(obj, "_tracking_code", "")
 
     def get_current_step(self, obj) -> str:
         return "، ".join(t.title for t in obj.tasks.all() if t.status == Task.Status.OPEN)
@@ -455,6 +461,18 @@ class ManageStepSerializer(serializers.Serializer):
     title = serializers.CharField()
 
 
+class PublicTrackingSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField(help_text="پیگیری عمومی این فرایند روشن است")
+    active = serializers.BooleanField(help_text="کد فعال دارد")
+    code = serializers.CharField(help_text="متن کد؛ فقط برای خود متقاضی/ثبت‌کننده")
+    issued_at = serializers.DateTimeField(allow_null=True)
+    expires_at = serializers.DateTimeField(allow_null=True, help_text="انقضا پس از پایان درخواست؛ در جریان خالی")
+
+
+class TrackingCodeSerializer(serializers.Serializer):
+    code = serializers.CharField()
+
+
 class RequestTrackSerializer(RequestSerializer):
     """درخواست با زمینه‌ی صفحه‌ی پیگیری (tracking.context)."""
 
@@ -467,6 +485,7 @@ class RequestTrackSerializer(RequestSerializer):
     approvals = ApprovalSerializer(many=True)
     can_cancel = serializers.BooleanField()
     can_manage = serializers.BooleanField(help_text="کاربر این درخواست در جریان را مدیریت می‌کند")
+    public_tracking = PublicTrackingSerializer(help_text="کد پیگیری عمومی (6.9)")
     steps = ManageStepSerializer(many=True, help_text="مرحله‌های گذشته برای «ارسال به مرحله»")
 
     class Meta(RequestSerializer.Meta):
@@ -481,6 +500,7 @@ class RequestTrackSerializer(RequestSerializer):
             "approvals",
             "can_cancel",
             "can_manage",
+            "public_tracking",
             "steps",
         ]
         read_only_fields = fields
@@ -528,8 +548,22 @@ class RequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.De
     @extend_schema(responses=RequestTrackSerializer)
     @action(detail=True)
     def track(self, request, pk=None):
+        from core.public.service import tracking_state
+
         target = self._tracked()
-        return Response({**RequestSerializer(target).data, **tracking.context(target, request.user)})
+        state = tracking_state(target, request.user)
+        return Response({**RequestSerializer(target).data, **tracking.context(target, request.user), "public_tracking": state})
+
+    @extend_schema(request=None, responses=TrackingCodeSerializer)
+    @action(detail=True, methods=["post"], url_path="tracking-code")
+    def tracking_code(self, request, pk=None):
+        """صدور دوباره‌ی کد پیگیری عمومی به دست خود متقاضی/ثبت‌کننده؛ کد قبلی باطل می‌شود."""
+        from core.public.service import reissue_tracking
+
+        target = self._tracked()
+        if request.user.pk not in (target.requester_id, target.created_by_id):
+            raise NotFound()
+        return Response({"code": reissue_tracking(target)})
 
     @extend_schema(request=ManageActionSerializer, responses=RequestTrackSerializer)
     @action(detail=True, methods=["post"])
