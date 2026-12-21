@@ -111,14 +111,19 @@ class ModuleSpec:
 class WorkflowAction:
     """
     اقدام خودکار فرایند (کار خودکار در فرایندساز). تنظیمات هر اقدام در ویژگی `action` همان کار است.
-    check(config, form_definition) پیام فارسی ایراد یا None (هنگام انتشار، با تعریف فرم اصلی).
-    run(context, config) هنگام رسیدن درخواست به کار؛ context.request، context.data (داده‌ی قابل تغییر درخواست).
+    check(config, form_definition) پیام فارسی ایراد یا None؛ ساختاری است و هنگام اجرای نسخه‌ی
+    منتشرشده هم تکرار می‌شود، پس نباید به وضعیت زنده‌ی بیرون از تعریف (مثل فعال بودن مقصد) وابسته باشد.
+    check_publish(config, form_definition) اختیاری و فقط هنگام انتشار است: همان سنجش وضعیت زنده
+    (مثل مقصد ناموجود یا غیرفعال) که پس از انتشار نباید درخواست در جریان را بشکند.
+    run(context, config) هنگام رسیدن درخواست به کار؛ context.request، context.data (داده‌ی قابل
+    تغییر درخواست)، context.element و context.title (شناسه و عنوان همان کار خودکار).
     """
 
     code: str
     title: str
     check: Callable[[dict, dict], str | None]
     run: Callable[[object, dict], None]
+    check_publish: Callable[[dict, dict], str | None] | None = None
     # پارامترهای تنظیم اقدام ماژول برای ویرایشگر عمومی فرایندساز (اقدام‌های هسته ویرایشگر خودشان را دارند):
     # {"name", "label", "type": "choice"|"field", "options": {مقدار: برچسب} (choice), "field_types": [...] (field),
     #  "required": bool, "when": {"<پارامتر دیگر>": [مقدارها]}}

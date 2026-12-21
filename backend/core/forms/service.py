@@ -197,6 +197,10 @@ def save_submission(*, user, data, submit: bool, form: Form | None = None, submi
             transaction.on_commit(lambda file_id=file_id: files.release(file_id))
         if first_submit:
             _notify_submitted(form, submission, user)
+            # رویداد وب‌هوک در همان تراکنش ثبت نهایی (outbox، 6.10)
+            from core.integrations import service as integrations
+
+            integrations.emit_form_submitted(submission)
     return submission
 
 
@@ -337,6 +341,11 @@ def system_submission(form: Form, user, values: dict, submission: Submission | N
             for field in _fields_of(definition, "signature") + _fields_of(definition, "submitter"):
                 if field["id"] in submission.data:
                     cleaned[field["id"]] = submission.data[field["id"]]
+        is_new = submission.pk is None
         submission.data = cleaned
         submission.save()
+        if is_new:
+            from core.integrations import service as integrations
+
+            integrations.emit_form_submitted(submission)
     return submission

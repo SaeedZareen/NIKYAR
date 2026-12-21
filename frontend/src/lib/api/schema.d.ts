@@ -1690,6 +1690,198 @@ export interface paths {
         patch: operations["hr_work_history_partial_update"];
         trace?: never;
     };
+    "/api/integrations/calls/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["integrations_calls_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/calls/{id}/resend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["integrations_calls_resend_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/config/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["integrations_config_retrieve"];
+        put: operations["integrations_config_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/deliveries/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["integrations_deliveries_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/deliveries/{id}/resend/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["integrations_deliveries_resend_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/destinations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["integrations_destinations_list"];
+        put?: never;
+        post: operations["integrations_destinations_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/destinations/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["integrations_destinations_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["integrations_destinations_partial_update"];
+        trace?: never;
+    };
+    "/api/integrations/destinations/{id}/rotate-secret/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["integrations_destinations_rotate_secret_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/keys/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["integrations_keys_list"];
+        put?: never;
+        post: operations["integrations_keys_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/keys/{id}/revoke/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["integrations_keys_revoke_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/keys/{id}/rotate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["integrations_keys_rotate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["integrations_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/": {
         parameters: {
             query?: never;
@@ -2600,6 +2792,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/integrations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description خواندن و ذخیره‌ی یک بخش. برای هر بخش اعلام‌شده یک زیرکلاس با serializer همان بخش ساخته می‌شود (urls.py). */
+        get: operations["settings_integrations_retrieve"];
+        /** @description خواندن و ذخیره‌ی یک بخش. برای هر بخش اعلام‌شده یک زیرکلاس با serializer همان بخش ساخته می‌شود (urls.py). */
+        put: operations["settings_integrations_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/messaging/": {
         parameters: {
             query?: never;
@@ -2708,6 +2918,166 @@ export interface paths {
          *     راه‌اندازی (پنجره‌ی سرور). پس از ساخت نخستین کاربر برای همیشه بسته است.
          */
         post: operations["setup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forms/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_forms_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forms/{code}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_forms_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forms/{code}/submissions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_forms_submissions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ping/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_ping_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/processes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_processes_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/processes/{code}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_processes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/processes/{code}/requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["v1_processes_requests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_requests_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/submissions/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["v1_submissions_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2887,6 +3257,23 @@ export interface paths {
         };
         /** @description اقدام‌های خودکار رجیستری (هسته و ماژول‌ها) برای پانل ویژگی‌ها. */
         get: operations["workflow_processes_action_types_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow/processes/external-destinations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description مقصدهای تعریف‌شده‌ی سازمان برای اقدام «فراخوانی بیرونی»؛ فقط نام و فعال بودن، بی نشانی و راز. */
+        get: operations["workflow_processes_external_destinations_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3415,6 +3802,101 @@ export interface components {
          * @enum {string}
          */
         AllowedExtensionsEnum: "pdf" | "jpg" | "jpeg" | "png" | "webp" | "gif" | "docx" | "xlsx" | "pptx" | "doc" | "xls" | "zip" | "mp3" | "m4a" | "ogg" | "wav" | "webm" | "txt" | "csv";
+        ApiKey: {
+            readonly id: number;
+            /** نام */
+            readonly name: string;
+            /** کاربر سامانه‌ای */
+            readonly user: number;
+            readonly user_name: string;
+            /** پیشوند نمایشی */
+            readonly prefix: string;
+            readonly scopes: string[];
+            /** همه‌ی فرایندهای منتشرشده */
+            readonly all_processes: boolean;
+            readonly processes: number[];
+            readonly process_titles: string[];
+            /**
+             * انقضا
+             * Format: date-time
+             */
+            readonly expires_at: string | null;
+            /**
+             * زمان ابطال
+             * Format: date-time
+             */
+            readonly revoked_at: string | null;
+            /**
+             * آخرین استفاده
+             * Format: date-time
+             */
+            readonly last_used_at: string | null;
+            /** شمار استفاده */
+            readonly use_count: number;
+            /**
+             * زمان ساخت
+             * Format: date-time
+             */
+            readonly created_at: string;
+        };
+        ApiKeyCreateRequest: {
+            /** نام */
+            name: string;
+            /** کاربر سامانه‌ای */
+            user: number;
+            /** دامنه‌ی دسترسی */
+            scopes: components["schemas"]["ScopesEnum"][];
+            /**
+             * همه‌ی فرایندهای منتشرشده
+             * @default false
+             */
+            all_processes: boolean;
+            /** فرایندهای مجاز */
+            processes?: number[];
+            /**
+             * انقضا
+             * Format: date-time
+             */
+            expires_at?: string | null;
+        };
+        ApiKeyCreated: {
+            readonly id: number;
+            /** نام */
+            readonly name: string;
+            /** کاربر سامانه‌ای */
+            readonly user: number;
+            readonly user_name: string;
+            /** پیشوند نمایشی */
+            readonly prefix: string;
+            readonly scopes: string[];
+            /** همه‌ی فرایندهای منتشرشده */
+            readonly all_processes: boolean;
+            readonly processes: number[];
+            readonly process_titles: string[];
+            /**
+             * انقضا
+             * Format: date-time
+             */
+            readonly expires_at: string | null;
+            /**
+             * زمان ابطال
+             * Format: date-time
+             */
+            readonly revoked_at: string | null;
+            /**
+             * آخرین استفاده
+             * Format: date-time
+             */
+            readonly last_used_at: string | null;
+            /** شمار استفاده */
+            readonly use_count: number;
+            /**
+             * زمان ساخت
+             * Format: date-time
+             */
+            readonly created_at: string;
+            readonly key: string;
+        };
         Approval: {
             step: string;
             actor: string;
@@ -4494,6 +4976,154 @@ export interface components {
          * @enum {string}
          */
         EmployeeStatusEnum: "active" | "separated";
+        /**
+         * @description * `request.created` - request.created
+         *     * `request.stage_changed` - request.stage_changed
+         *     * `request.finished` - request.finished
+         *     * `form.submitted` - form.submitted
+         * @enum {string}
+         */
+        EventsEnum: "request.created" | "request.stage_changed" | "request.finished" | "form.submitted";
+        /** @description سابقه‌ی فراخوانی بیرونی اقدام فرایند برای صفحه‌ی «اتصال بیرونی». */
+        ExternalCall: {
+            readonly id: number;
+            /**
+             * شناسه‌ی فراخوانی
+             * Format: uuid
+             */
+            readonly call_id: string;
+            /** درخواست */
+            readonly request: number;
+            readonly request_number: string;
+            readonly process_title: string;
+            /** مقصد */
+            readonly destination: number | null;
+            /** نام مقصد */
+            readonly destination_name: string;
+            /** عنوان اقدام */
+            readonly title: string;
+            /** وضعیت */
+            readonly status: components["schemas"]["WebhookDeliveryStatusEnum"];
+            readonly status_label: string;
+            /** تلاش‌ها */
+            readonly attempts: number;
+            /** کد پاسخ آخر */
+            readonly last_status_code: number | null;
+            /** خطای آخر */
+            readonly last_error: string;
+            /**
+             * تلاش بعدی
+             * Format: date-time
+             */
+            readonly next_attempt_at: string | null;
+            /**
+             * زمان رسیدن
+             * Format: date-time
+             */
+            readonly delivered_at: string | null;
+            /**
+             * زمان ساخت
+             * Format: date-time
+             */
+            readonly created_at: string;
+        };
+        ExternalCallState: {
+            id: number;
+            title: string;
+            destination_name: string;
+            status: string;
+            status_label: string;
+            attempts: number;
+            last_status_code: number | null;
+            last_error: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            delivered_at: string | null;
+        };
+        ExternalDestination: {
+            id: number;
+            name: string;
+            is_active: boolean;
+        };
+        ExternalForm: {
+            code: string;
+            title: string;
+            description: string;
+        };
+        ExternalFormDetail: {
+            code: string;
+            title: string;
+            description: string;
+            version: number;
+            definition: {
+                [key: string]: unknown;
+            };
+        };
+        ExternalFormRef: {
+            code: string;
+            title: string;
+        };
+        ExternalPing: {
+            status: string;
+            key_name: string;
+            scopes: string[];
+        };
+        ExternalProcess: {
+            code: string;
+            title: string;
+            description: string;
+            form_code: string;
+            form_title: string;
+        };
+        ExternalProcessDetail: {
+            code: string;
+            title: string;
+            description: string;
+            version: number;
+            form: components["schemas"]["ExternalFormRef"];
+            definition: {
+                [key: string]: unknown;
+            };
+        };
+        ExternalRequest: {
+            id: number;
+            number: string;
+            status: string;
+            status_label: string;
+            current_steps: string[];
+            process: components["schemas"]["ExternalFormRef"];
+            data: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            submitted_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ExternalSubmission: {
+            id: number;
+            number: string;
+            status: string;
+            form: components["schemas"]["ExternalFormRef"];
+            data: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            submitted_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExternalSubmitRequest: {
+            /** داده‌ی فرم */
+            data: {
+                [key: string]: unknown;
+            };
+        };
         FieldPropSpec: {
             name: string;
             /** @description int، number، bool، text، date، choice، choice_list، options، lookup_list، org_unit، role، record_source، extensions، columns، logic */
@@ -5735,6 +6365,104 @@ export interface components {
              * Format: int64
              */
             prior_months?: number | null;
+        };
+        IntegrationConfig: {
+            /**
+             * اتصال بیرونی روشن است
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * سقف نرخ هر کلید در دقیقه
+             * @default 60
+             */
+            rate_per_minute: number;
+            /**
+             * سقف تلاش ارسال وب‌هوک
+             * @default 5
+             */
+            webhook_max_attempts: number;
+        };
+        IntegrationConfigRequest: {
+            /**
+             * اتصال بیرونی روشن است
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * سقف نرخ هر کلید در دقیقه
+             * @default 60
+             */
+            rate_per_minute: number;
+            /**
+             * سقف تلاش ارسال وب‌هوک
+             * @default 5
+             */
+            webhook_max_attempts: number;
+        };
+        IntegrationOption: {
+            code: string;
+            label: string;
+        };
+        IntegrationOptions: {
+            users: components["schemas"]["IntegrationUserOption"][];
+            processes: components["schemas"]["IntegrationProcessOption"][];
+            scopes: components["schemas"]["IntegrationOption"][];
+            events: components["schemas"]["IntegrationOption"][];
+        };
+        IntegrationProcessOption: {
+            id: number;
+            code: string;
+            title: string;
+        };
+        /**
+         * @description تنظیمات اتصال بیرونی (6.10). برخلاف بخش‌های دیگر، خواندن و نوشتن این بخش با مجوز
+         *     integrations.manage است نه settings.manage (core.settings.views) و فرم آن در صفحه‌ی
+         *     «اتصال بیرونی» است، نه صفحه‌ی تنظیمات.
+         */
+        IntegrationSettings: {
+            /**
+             * اتصال بیرونی روشن است
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * سقف نرخ هر کلید در دقیقه
+             * @default 60
+             */
+            rate_per_minute: number;
+            /**
+             * سقف تلاش ارسال وب‌هوک
+             * @default 5
+             */
+            webhook_max_attempts: number;
+        };
+        /**
+         * @description تنظیمات اتصال بیرونی (6.10). برخلاف بخش‌های دیگر، خواندن و نوشتن این بخش با مجوز
+         *     integrations.manage است نه settings.manage (core.settings.views) و فرم آن در صفحه‌ی
+         *     «اتصال بیرونی» است، نه صفحه‌ی تنظیمات.
+         */
+        IntegrationSettingsRequest: {
+            /**
+             * اتصال بیرونی روشن است
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * سقف نرخ هر کلید در دقیقه
+             * @default 60
+             */
+            rate_per_minute: number;
+            /**
+             * سقف تلاش ارسال وب‌هوک
+             * @default 5
+             */
+            webhook_max_attempts: number;
+        };
+        IntegrationUserOption: {
+            id: number;
+            username: string;
+            name: string;
         };
         Issued: {
             number: string;
@@ -6979,6 +7707,32 @@ export interface components {
              */
             must_change_password?: boolean;
         };
+        PatchedWebhookDestinationCreateRequest: {
+            /** نام */
+            name?: string;
+            /**
+             * نشانی
+             * Format: uri
+             */
+            url?: string;
+            /** رویدادها */
+            events?: components["schemas"]["EventsEnum"][];
+            /**
+             * همراه داده‌ی فرم
+             * @default false
+             */
+            include_data: boolean;
+            /**
+             * فعال
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * تأیید مقصد داخلی
+             * @default false
+             */
+            confirm_internal: boolean;
+        };
         /** @description پایه‌ی سوابق: پرونده (فقط هنگام ساخت) و عنوان‌های فهرست‌های پایه برای نمایش. */
         PatchedWorkHistoryRequest: {
             /** پرونده */
@@ -7545,6 +8299,8 @@ export interface components {
             can_manage: boolean;
             /** @description کد پیگیری عمومی (6.9) */
             public_tracking: components["schemas"]["PublicTracking"];
+            /** @description فراخوانی‌های بیرونی این درخواست (6.10 گام دوم) */
+            external_calls: components["schemas"]["ExternalCallState"][];
             /** @description مرحله‌های گذشته برای «ارسال به مرحله» */
             steps: components["schemas"]["ManageStep"][];
         };
@@ -7626,6 +8382,13 @@ export interface components {
             code: string;
             title: string;
         };
+        /**
+         * @description * `read` - read
+         *     * `start` - start
+         *     * `submit_form` - submit_form
+         * @enum {string}
+         */
+        ScopesEnum: "read" | "start" | "submit_form";
         SectionInfo: {
             code: string;
             title: string;
@@ -8436,6 +9199,128 @@ export interface components {
             readonly submission_count: number;
             /** Format: date-time */
             readonly last_submitted_at: string | null;
+        };
+        WebhookDelivery: {
+            readonly id: number;
+            readonly event_type: string;
+            /** Format: uuid */
+            readonly event_id: string;
+            /** مقصد */
+            readonly destination: number;
+            readonly destination_name: string;
+            readonly subject_kind: string;
+            readonly subject_id: number;
+            /** وضعیت */
+            readonly status: components["schemas"]["WebhookDeliveryStatusEnum"];
+            /** تلاش‌ها */
+            readonly attempts: number;
+            /** کد پاسخ آخر */
+            readonly last_status_code: number | null;
+            /** خطای آخر */
+            readonly last_error: string;
+            /**
+             * تلاش بعدی
+             * Format: date-time
+             */
+            readonly next_attempt_at: string | null;
+            /**
+             * زمان رسیدن
+             * Format: date-time
+             */
+            readonly delivered_at: string | null;
+            /**
+             * زمان ساخت
+             * Format: date-time
+             */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `queued` - در صف ارسال
+         *     * `delivered` - رسیده
+         *     * `failed` - ناموفق
+         * @enum {string}
+         */
+        WebhookDeliveryStatusEnum: "queued" | "delivered" | "failed";
+        WebhookDestination: {
+            readonly id: number;
+            /** نام */
+            name: string;
+            /**
+             * نشانی
+             * Format: uri
+             */
+            url: string;
+            readonly events: string[];
+            /** همراه داده‌ی فرم */
+            include_data: boolean;
+            /** فعال */
+            is_active: boolean;
+            /** مقصد داخلی */
+            readonly is_internal: boolean;
+            /**
+             * زمان ساخت
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * آخرین تغییر
+             * Format: date-time
+             */
+            readonly updated_at: string;
+        };
+        WebhookDestinationCreateRequest: {
+            /** نام */
+            name: string;
+            /**
+             * نشانی
+             * Format: uri
+             */
+            url: string;
+            /** رویدادها */
+            events: components["schemas"]["EventsEnum"][];
+            /**
+             * همراه داده‌ی فرم
+             * @default false
+             */
+            include_data: boolean;
+            /**
+             * فعال
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * تأیید مقصد داخلی
+             * @default false
+             */
+            confirm_internal: boolean;
+        };
+        WebhookDestinationCreated: {
+            readonly id: number;
+            /** نام */
+            readonly name: string;
+            /**
+             * نشانی
+             * Format: uri
+             */
+            readonly url: string;
+            readonly events: string[];
+            /** همراه داده‌ی فرم */
+            readonly include_data: boolean;
+            /** فعال */
+            readonly is_active: boolean;
+            /** مقصد داخلی */
+            readonly is_internal: boolean;
+            /**
+             * زمان ساخت
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * آخرین تغییر
+             * Format: date-time
+             */
+            readonly updated_at: string;
+            readonly secret: string;
         };
         /** @description پایه‌ی سوابق: پرونده (فقط هنگام ساخت) و عنوان‌های فهرست‌های پایه برای نمایش. */
         WorkHistory: {
@@ -11642,6 +12527,347 @@ export interface operations {
             };
         };
     };
+    integrations_calls_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalCall"][];
+                };
+            };
+        };
+    };
+    integrations_calls_resend_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalCall"];
+                };
+            };
+        };
+    };
+    integrations_config_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConfig"];
+                };
+            };
+        };
+    };
+    integrations_config_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IntegrationConfigRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["IntegrationConfigRequest"];
+                "multipart/form-data": components["schemas"]["IntegrationConfigRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationConfig"];
+                };
+            };
+        };
+    };
+    integrations_deliveries_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDelivery"][];
+                };
+            };
+        };
+    };
+    integrations_deliveries_resend_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDelivery"];
+                };
+            };
+        };
+    };
+    integrations_destinations_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDestination"][];
+                };
+            };
+        };
+    };
+    integrations_destinations_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookDestinationCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WebhookDestinationCreateRequest"];
+                "multipart/form-data": components["schemas"]["WebhookDestinationCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDestinationCreated"];
+                };
+            };
+        };
+    };
+    integrations_destinations_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    integrations_destinations_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedWebhookDestinationCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedWebhookDestinationCreateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedWebhookDestinationCreateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDestination"];
+                };
+            };
+        };
+    };
+    integrations_destinations_rotate_secret_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDestinationCreated"];
+                };
+            };
+        };
+    };
+    integrations_keys_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKey"][];
+                };
+            };
+        };
+    };
+    integrations_keys_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ApiKeyCreateRequest"];
+                "multipart/form-data": components["schemas"]["ApiKeyCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyCreated"];
+                };
+            };
+        };
+    };
+    integrations_keys_revoke_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKey"];
+                };
+            };
+        };
+    };
+    integrations_keys_rotate_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyCreated"];
+                };
+            };
+        };
+    };
+    integrations_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationOptions"];
+                };
+            };
+        };
+    };
     jobs_list: {
         parameters: {
             query?: {
@@ -13636,6 +14862,50 @@ export interface operations {
             };
         };
     };
+    settings_integrations_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSettings"];
+                };
+            };
+        };
+    };
+    settings_integrations_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IntegrationSettingsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["IntegrationSettingsRequest"];
+                "multipart/form-data": components["schemas"]["IntegrationSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSettings"];
+                };
+            };
+        };
+    };
     settings_messaging_retrieve: {
         parameters: {
             query?: never;
@@ -13902,6 +15172,220 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    v1_forms_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalForm"][];
+                };
+            };
+        };
+    };
+    v1_forms_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalFormDetail"];
+                };
+            };
+        };
+    };
+    v1_forms_submissions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalSubmitRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExternalSubmitRequest"];
+                "multipart/form-data": components["schemas"]["ExternalSubmitRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSubmission"];
+                };
+            };
+        };
+    };
+    v1_ping_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalPing"];
+                };
+            };
+        };
+    };
+    v1_processes_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalProcess"][];
+                };
+            };
+        };
+    };
+    v1_processes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalProcessDetail"];
+                };
+            };
+        };
+    };
+    v1_processes_requests_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalSubmitRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ExternalSubmitRequest"];
+                "multipart/form-data": components["schemas"]["ExternalSubmitRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalRequest"];
+                };
+            };
+        };
+    };
+    v1_requests_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalRequest"][];
+                };
+            };
+        };
+    };
+    v1_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalRequest"];
+                };
+            };
+        };
+    };
+    v1_submissions_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSubmission"];
+                };
             };
         };
     };
@@ -14255,6 +15739,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionType"][];
+                };
+            };
+        };
+    };
+    workflow_processes_external_destinations_list: {
+        parameters: {
+            query?: {
+                /** @description چند مقدار با ویرگول جدا می‌شود. */
+                category?: string;
+                /** @description چند مقدار با ویرگول جدا می‌شود. */
+                is_active?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalDestination"][];
                 };
             };
         };

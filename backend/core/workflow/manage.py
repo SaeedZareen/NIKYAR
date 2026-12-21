@@ -106,6 +106,9 @@ def cancel(request: Request, user, reason: str) -> Request:
         request.status, request.finished_at, request.wake_at = Request.Status.CANCELLED, timezone.now(), None
         request.save(update_fields=["status", "finished_at", "wake_at", "updated_at"])
         Event.objects.create(request=request, kind=Event.Kind.CANCELLED, actor=user, comment=reason)
+        from core.integrations import service as integrations
+
+        integrations.emit_request_change(request, (Request.Status.RUNNING, ()))
         people = ({c for t in waiting for c in t.candidates.all()} | {request.requester}) - {user}
         notify(people, "workflow.cancelled", url=f"/requests/{request.pk}", process=request.process.title, number=request.number or "—", actor=str(user))
     return request
@@ -145,6 +148,9 @@ def move_to(request: Request, user, element: str, reason: str) -> Request:
                 "درخواست هنوز به این مرحله نرسیده است؛ فقط بازگرداندن به مرحله‌های گذشته ممکن است.",
                 {"element": "مرحله‌ای را انتخاب کنید که درخواست از آن گذشته است."},
             )
+        from core.integrations import service as integrations
+
+        before = integrations.request_snapshot(request)
         workflow.reset_from_task_id(done[-1].id)
         _restart_tasks(request, workflow)
         title = done[-1].task_spec.bpmn_name or element
@@ -152,6 +158,7 @@ def move_to(request: Request, user, element: str, reason: str) -> Request:
         service._advance(request, workflow)
         service._save(request, workflow)
         request.save()
+        integrations.emit_request_change(request, before)
     return request
 
 
@@ -162,9 +169,13 @@ def restart(request: Request, user, reason: str) -> Request:
         spec, _ = service._compiled(request.version)
         workflow = BpmnWorkflow(spec, script_engine=service._engine(request))
         workflow.task_tree.data.update(request.data)
+        from core.integrations import service as integrations
+
+        before = integrations.request_snapshot(request)
         request.tasks.filter(status=Task.Status.OPEN).update(status=Task.Status.CANCELLED)
         Event.objects.create(request=request, kind=Event.Kind.RESTARTED, actor=user, comment=reason)
         service._advance(request, workflow)
         service._save(request, workflow)
         request.save()
+        integrations.emit_request_change(request, before)
     return request

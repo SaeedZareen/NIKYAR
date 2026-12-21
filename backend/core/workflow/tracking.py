@@ -32,6 +32,9 @@ def cancel(request: Request, user, reason: str = "") -> Request:
         request.status, request.finished_at, request.wake_at = Request.Status.CANCELLED, timezone.now(), None
         request.save(update_fields=["status", "finished_at", "wake_at", "updated_at"])
         Event.objects.create(request=request, kind=Event.Kind.CANCELLED, actor=user, comment=reason.strip()[:500])
+        from core.integrations import service as integrations
+
+        integrations.emit_request_change(request, (Request.Status.RUNNING, ()))
         people = {c for t in waiting for c in t.candidates.all()} - {user}
         notify(people, "workflow.cancelled", url=f"/requests/{request.pk}", process=request.process.title, number=request.number or "—", actor=str(user))
     return request
@@ -92,7 +95,29 @@ def context(request: Request, user) -> dict:
         "waiting": waiting,
         "history": inbox.history(request, definition),
         "approvals": approvals,
+        "external_calls": _external_calls(request),
         "can_cancel": can_cancel(user, request),
         "can_manage": request.status == Request.Status.RUNNING and manage.can_manage(user, request),
         "steps": manage.steps(request) if manage.can_manage(user, request) else [],
     }
+
+
+def _external_calls(request: Request) -> list[dict]:
+    """نتیجه‌ی فراخوانی‌های بیرونی روی خود درخواست دیده می‌شود (6.10 گام دوم)."""
+    from core.integrations.models import ExternalCall
+
+    return [
+        {
+            "id": c.pk,
+            "title": c.title,
+            "destination_name": c.destination_name,
+            "status": c.status,
+            "status_label": c.get_status_display(),
+            "attempts": c.attempts,
+            "last_status_code": c.last_status_code,
+            "last_error": c.last_error,
+            "created_at": c.created_at,
+            "delivered_at": c.delivered_at,
+        }
+        for c in ExternalCall.objects.filter(request=request).order_by("created_at", "pk")
+    ]

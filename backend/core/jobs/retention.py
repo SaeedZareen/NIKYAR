@@ -42,6 +42,16 @@ def run(now=None) -> dict[str, int]:
     # نشانه‌ی پیگیری باطل‌شده‌ی کهنه پاک می‌شود (پاسخش با ناموجود یکی است)؛ نشانه‌ی اصالت
     # باطل‌شده می‌ماند تا صفحه‌ی سند چاپی برای همیشه «باطل‌شده» بگوید، نه «پیدا نشد».
     result["public_tokens"] = PublicToken.objects.filter(purpose=PublicToken.Purpose.TRACKING, revoked_at__lt=cutoff(system["public_code_days"])).delete()[0]
+    # سابقه‌ی ارسال وب‌هوک (6.10) مثل گزارش ارسال پیامک/ایمیل نگه داشته می‌شود؛ رویداد در صف هرگز پاک نمی‌شود
+    from core.integrations.models import ExternalCall, WebhookDelivery, WebhookEvent
+
+    result["webhook_events"] = (
+        WebhookEvent.objects.filter(created_at__lt=cutoff(system["deliveries_keep_days"])).exclude(deliveries__status=WebhookDelivery.Status.QUEUED).delete()[0]
+    )
+    # سابقه‌ی فراخوانی بیرونی فرایند (6.10 گام دوم) هم همان مدت؛ در صف هرگز پاک نمی‌شود
+    result["external_calls"] = (
+        ExternalCall.objects.filter(created_at__lt=cutoff(system["deliveries_keep_days"])).exclude(status=ExternalCall.Status.QUEUED).delete()[0]
+    )
 
     drafts = Request.objects.filter(status=Request.Status.DRAFT, updated_at__lt=cutoff(system["request_draft_days"])).select_related("version__form_version")
     removed = 0

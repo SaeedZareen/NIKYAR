@@ -1,7 +1,7 @@
 // ساختار منوی اصلی. هر مورد مجوز لازم را اعلام می‌کند و فقط به کاربر دارای مجوز نمایش داده می‌شود.
 // ماژول‌ها گروه خودشان را دارند (منابع انسانی) و با پرچم نشست خود (`flag:…`) دیده می‌شوند.
 import type { LucideIcon } from "lucide-react"
-import { Bell, ChartColumn, ChartPie, IdCard, UserRoundCheck, FileCog, FilePlus2, Inbox, ListTodo, Building2, ClipboardList, FileCheck, FileSpreadsheet, PencilRuler, KeyRound, UserRound, UserRoundCog, CalendarDays, Component, DatabaseBackup, HeartPulse, ListChecks, FormInput, History, LayoutDashboard, ListTree, PackageCheck, Settings, ShieldCheck, Table2, Users, Workflow } from "lucide-react"
+import { Bell, Cable, ChartColumn, ChartPie, IdCard, UserRoundCheck, FileCog, FilePlus2, Inbox, ListTodo, Building2, ClipboardList, FileCheck, FileSpreadsheet, PencilRuler, KeyRound, UserRound, UserRoundCog, CalendarDays, Component, DatabaseBackup, HeartPulse, ListChecks, FormInput, History, LayoutDashboard, ListTree, PackageCheck, Settings, ShieldCheck, Table2, Users, Workflow } from "lucide-react"
 import { isAllowed, type Access, type Viewer } from "./access"
 
 export { isAllowed, type Access, type Viewer }
@@ -68,6 +68,7 @@ const navigation: NavGroup[] = [
       { title: "کارهای سامانه", url: "/admin/jobs", icon: ListChecks, access: "jobs.manage", keywords: "کار زمان‌بندی پس‌زمینه" },
       { title: "سوابق تغییرات", url: "/admin/audit", icon: History, access: "audit.view", keywords: "سابقه لاگ تغییر" },
       { title: "ماژول‌ها و لایسنس", url: "/admin/license", icon: KeyRound, access: "license.manage", keywords: "لایسنس مجوز ماژول اعتبار" },
+      { title: "اتصال بیرونی", url: "/admin/integrations", icon: Cable, access: "integrations.manage", keywords: "کلید API وب‌هوک اتصال نرم‌افزار دیگر" },
     ],
   },
   {
