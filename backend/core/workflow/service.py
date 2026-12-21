@@ -404,6 +404,12 @@ def _submit(request: Request, definition: dict, behalf: bool) -> None:
     _advance(request, workflow)
     _save(request, workflow)
     request.save()
+    # کد پیگیری عمومی (6.9) فقط هنگام ارسال نهایی و اگر فرایند روشنش کرده؛ متن کد فقط در پاسخ همین ارسال
+    from core.public.service import issue_tracking
+
+    request._tracking_code = issue_tracking(request)
+    if request._tracking_code:
+        notify([user], "workflow.tracking_code", url=f"/requests/{request.pk}", process=process.title, number=request.number or "—")
 
 
 def _process_values(definition: dict, request: Request) -> dict:

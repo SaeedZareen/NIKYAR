@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query"
 import { REQUESTS_KEY } from "@/app/workflow"
 import type { FormDefinition } from "@/components/form-renderer/definition"
 import { FormSummary } from "@/components/form-renderer/value-view"
+import { useDocumentQr } from "@/app/public-document"
+import { DocumentQr } from "@/components/document-qr"
 import { PrintHeader, PrintSheet } from "@/components/print-sheet"
 import { api, unwrap, type Schemas } from "@/lib/api/client"
 import { fileUrl } from "@/lib/files"
@@ -16,15 +18,16 @@ export default function RequestPrintPage() {
     queryKey: [...REQUESTS_KEY, "track", id],
     queryFn: () => unwrap(api.GET("/api/workflow/requests/{id}/track/", { params: { path: { id: Number(id) } } })),
   })
+  const qr = useDocumentQr("request", id)
   const r = query.data
   return (
-    <PrintSheet ready={!!r} error={query.error} loadingLabel="چاپ درخواست" title={r ? `${r.process_title}${r.number ? ` ${toFaDigits(r.number)}` : ""}` : undefined}>
-      {(printedAt) => r && <RequestSheet r={r} printedAt={printedAt} />}
+    <PrintSheet ready={!!r && !qr.isPending} error={query.error} loadingLabel="چاپ درخواست" title={r ? `${r.process_title}${r.number ? ` ${toFaDigits(r.number)}` : ""}` : undefined}>
+      {(printedAt) => r && <RequestSheet r={r} printedAt={printedAt} qr={qr.data} />}
     </PrintSheet>
   )
 }
 
-function RequestSheet({ r, printedAt }: { r: Schemas["RequestTrack"]; printedAt: string }) {
+function RequestSheet({ r, printedAt, qr }: { r: Schemas["RequestTrack"]; printedAt: string; qr?: Schemas["DocumentQr"] }) {
   return (
     <>
       <PrintHeader title={r.process_title} number={r.number} date={r.submitted_at ? formatDateTime(r.submitted_at) : undefined} />
@@ -77,6 +80,7 @@ function RequestSheet({ r, printedAt }: { r: Schemas["RequestTrack"]; printedAt:
           </table>
         )}
       </section>
+      <DocumentQr url={qr?.url} reason={qr?.reason} />
       <footer className="mt-4 text-2xs text-muted-foreground">چاپ‌شده در {printedAt}</footer>
     </>
   )

@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/jalali"
 import { confirmationHtml } from "./confirmation-text"
 
 /** آنچه صفحه‌ی تأیید از ثبت فرم یا درخواست فرایند لازم دارد. */
-export type Confirmed = Pick<Schemas["FormSubmission"], "id" | "number" | "submitted_at"> & { editable_until?: string | null }
+export type Confirmed = Pick<Schemas["FormSubmission"], "id" | "number" | "submitted_at"> & { editable_until?: string | null; tracking_code?: string }
 
 /** صفحه‌ی تأیید پس از ثبت: پیام فرم، شماره‌ی پیگیری، و کار بعدی (بازگشت، ثبت دوباره، ویرایش در مهلت). */
 export function Confirmation({
@@ -64,6 +64,16 @@ export function Confirmation({
           {number && (
             <p className="text-xs">
               شماره‌ی پیگیری: <span className="font-semibold">{number}</span>
+            </p>
+          )}
+          {submission.tracking_code && (
+            <p className="text-xs leading-6">
+              کد پیگیری عمومی (بدون ورود، در صفحه‌ی «پیگیری درخواست»):{" "}
+              <span dir="ltr" className="font-bold tracking-widest">
+                {submission.tracking_code}
+              </span>
+              <br />
+              این کد را نگه دارید؛ در صفحه‌ی درخواست خودتان هم هست و هر وقت خواستید کد تازه می‌گیرید.
             </p>
           )}
         </div>

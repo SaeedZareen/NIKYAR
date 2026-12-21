@@ -2341,6 +2341,68 @@ export interface paths {
         patch: operations["org_units_partial_update"];
         trace?: never;
     };
+    "/api/public/document/{kind}/{subject_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description نشانی QR اصالت برای برگه‌ی چاپ سند کاربر واردشده (request/submission/letter).
+         *     POST صدور نسخه‌ی تازه (قبلی‌ها باطل)، DELETE ابطال همه‌ی نشانه‌های سند.
+         */
+        get: operations["public_document_retrieve"];
+        put?: never;
+        /**
+         * @description نشانی QR اصالت برای برگه‌ی چاپ سند کاربر واردشده (request/submission/letter).
+         *     POST صدور نسخه‌ی تازه (قبلی‌ها باطل)، DELETE ابطال همه‌ی نشانه‌های سند.
+         */
+        post: operations["public_document_create"];
+        /**
+         * @description نشانی QR اصالت برای برگه‌ی چاپ سند کاربر واردشده (request/submission/letter).
+         *     POST صدور نسخه‌ی تازه (قبلی‌ها باطل)، DELETE ابطال همه‌ی نشانه‌های سند.
+         */
+        delete: operations["public_document_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/track/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description پیگیری عمومی درخواست با کد متقاضی (بی ورود)؛ پاسخ ناموفق در همه‌ی حالت‌ها یکسان است. */
+        post: operations["public_track_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/verify/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description اصالت سند چاپی با نشانه‌ی QR (بی ورود)؛ فقط نوع و شماره و تاریخ و وضعیت اعتبار. */
+        get: operations["public_verify_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/": {
         parameters: {
             query?: never;
@@ -3073,6 +3135,23 @@ export interface paths {
         get: operations["workflow_requests_track_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow/requests/{id}/tracking-code/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description صدور دوباره‌ی کد پیگیری عمومی به دست خود متقاضی/ثبت‌کننده؛ کد قبلی باطل می‌شود. */
+        post: operations["workflow_requests_tracking_code_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3951,6 +4030,11 @@ export interface components {
             note: string;
             /** @description تاریخ اعتبار گذشته است */
             readonly expired: boolean;
+        };
+        DocumentQr: {
+            /** @description نشانی QR اصالت؛ خالی یعنی چاپ نمی‌شود و دلیل در reason است */
+            url: string;
+            reason: string;
         };
         /** @description پایه‌ی سوابق: پرونده (فقط هنگام ساخت) و عنوان‌های فهرست‌های پایه برای نمایش. */
         DocumentRequest: {
@@ -5966,6 +6050,8 @@ export interface components {
             readonly finished_at: string | null;
             /** @description عنوان مرحله‌های منتظر (درخواست در جریان) */
             readonly current_step: string;
+            /** @description کد پیگیری عمومی؛ فقط در پاسخ همان ارسال نهایی که صادر شده، وگرنه خالی (متن کد ذخیره نمی‌شود) */
+            readonly tracking_code: string;
             /** @description کار منتظر سپرده به مدیران فرایند (بی‌گیرنده) */
             readonly unassigned: boolean;
             /** @description کار منتظری که مهلتش گذشته */
@@ -6797,6 +6883,8 @@ export interface components {
             is_active?: boolean;
             /** همه‌ی کاربران شروع کنند */
             start_by_everyone?: boolean;
+            /** پیگیری عمومی با کد */
+            public_tracking?: boolean;
             /** نقش‌های شروع‌کننده */
             start_roles?: number[];
             /** مدیران فرایند */
@@ -7091,6 +7179,8 @@ export interface components {
             is_active: boolean;
             /** همه‌ی کاربران شروع کنند */
             start_by_everyone: boolean;
+            /** پیگیری عمومی با کد */
+            public_tracking: boolean;
             /** نقش‌های شروع‌کننده */
             start_roles: number[];
             /** مدیران فرایند */
@@ -7133,6 +7223,8 @@ export interface components {
             is_active?: boolean;
             /** همه‌ی کاربران شروع کنند */
             start_by_everyone?: boolean;
+            /** پیگیری عمومی با کد */
+            public_tracking?: boolean;
             /** نقش‌های شروع‌کننده */
             start_roles?: number[];
             /** مدیران فرایند */
@@ -7197,6 +7289,21 @@ export interface components {
             readonly problems: {
                 [key: string]: string;
             };
+        };
+        PublicTracking: {
+            /** @description پیگیری عمومی این فرایند روشن است */
+            enabled: boolean;
+            /** @description کد فعال دارد */
+            active: boolean;
+            /** @description متن کد؛ فقط برای خود متقاضی/ثبت‌کننده */
+            code: string;
+            /** Format: date-time */
+            issued_at: string | null;
+            /**
+             * Format: date-time
+             * @description انقضا پس از پایان درخواست؛ در جریان خالی
+             */
+            expires_at: string | null;
         };
         /**
          * @description * `form` - فرم
@@ -7307,6 +7414,8 @@ export interface components {
             readonly finished_at: string | null;
             /** @description عنوان مرحله‌های منتظر (درخواست در جریان) */
             readonly current_step: string;
+            /** @description کد پیگیری عمومی؛ فقط در پاسخ همان ارسال نهایی که صادر شده، وگرنه خالی (متن کد ذخیره نمی‌شود) */
+            readonly tracking_code: string;
         };
         RequestComment: {
             readonly id: number;
@@ -7370,6 +7479,8 @@ export interface components {
             readonly finished_at: string | null;
             /** @description عنوان مرحله‌های منتظر (درخواست در جریان) */
             readonly current_step: string;
+            /** @description کد پیگیری عمومی؛ فقط در پاسخ همان ارسال نهایی که صادر شده، وگرنه خالی (متن کد ذخیره نمی‌شود) */
+            readonly tracking_code: string;
             /** @description زمینه‌ی پر کردن فرم (فقط پیش‌نویس) */
             readonly context: components["schemas"]["StartContext"] | null;
         };
@@ -7416,6 +7527,8 @@ export interface components {
             readonly finished_at: string | null;
             /** @description عنوان مرحله‌های منتظر (درخواست در جریان) */
             readonly current_step: string;
+            /** @description کد پیگیری عمومی؛ فقط در پاسخ همان ارسال نهایی که صادر شده، وگرنه خالی (متن کد ذخیره نمی‌شود) */
+            readonly tracking_code: string;
             definition: {
                 [key: string]: unknown;
             };
@@ -7430,6 +7543,8 @@ export interface components {
             can_cancel: boolean;
             /** @description کاربر این درخواست در جریان را مدیریت می‌کند */
             can_manage: boolean;
+            /** @description کد پیگیری عمومی (6.9) */
+            public_tracking: components["schemas"]["PublicTracking"];
             /** @description مرحله‌های گذشته برای «ارسال به مرحله» */
             steps: components["schemas"]["ManageStep"][];
         };
@@ -7768,6 +7883,31 @@ export interface components {
              * @default true
              */
             password_reset_sms: boolean;
+            /**
+             * اعتبار کد پیگیری پس از پایان درخواست (روز)
+             * @default 90
+             */
+            public_code_days: number;
+            /**
+             * سقف تلاش ناموفق صفحه‌ی عمومی در ۱۰ دقیقه از هر نشانی
+             * @default 20
+             */
+            public_fail_limit: number;
+            /**
+             * QR اصالت روی چاپ درخواست
+             * @default false
+             */
+            public_doc_request: boolean;
+            /**
+             * QR اصالت روی چاپ ثبت فرم
+             * @default false
+             */
+            public_doc_submission: boolean;
+            /**
+             * QR اصالت روی نامه‌ی پرسنلی
+             * @default false
+             */
+            public_doc_letter: boolean;
         };
         /** @description مقدارهایی که پیش از 5.4a ثابت در کد بودند؛ هر کدام را برنامه‌ی مصرف‌کننده‌اش با read("system") می‌خواند. */
         SystemSettingsRequest: {
@@ -7863,6 +8003,31 @@ export interface components {
              * @default true
              */
             password_reset_sms: boolean;
+            /**
+             * اعتبار کد پیگیری پس از پایان درخواست (روز)
+             * @default 90
+             */
+            public_code_days: number;
+            /**
+             * سقف تلاش ناموفق صفحه‌ی عمومی در ۱۰ دقیقه از هر نشانی
+             * @default 20
+             */
+            public_fail_limit: number;
+            /**
+             * QR اصالت روی چاپ درخواست
+             * @default false
+             */
+            public_doc_request: boolean;
+            /**
+             * QR اصالت روی چاپ ثبت فرم
+             * @default false
+             */
+            public_doc_submission: boolean;
+            /**
+             * QR اصالت روی نامه‌ی پرسنلی
+             * @default false
+             */
+            public_doc_letter: boolean;
         };
         TargetForm: {
             code: string;
@@ -8016,6 +8181,22 @@ export interface components {
             /** Format: uuid */
             token: string;
         };
+        Track: {
+            org_name: string;
+            logo_url: string;
+            process_title: string;
+            number: string;
+            /** Format: date-time */
+            submitted_at: string | null;
+            status: string;
+            status_label: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TrackInputRequest: {
+            /** کد پیگیری */
+            code: string;
+        };
         TrackTask: {
             id: number;
             title: string;
@@ -8025,6 +8206,9 @@ export interface components {
             /** Format: date-time */
             due_at: string | null;
             overdue: boolean;
+        };
+        TrackingCode: {
+            code: string;
         };
         /**
          * @description * `off` - خاموش
@@ -8221,6 +8405,17 @@ export interface components {
              * @description فقط همراه گذرواژه‌ی تازه؛ پیش‌فرض بله (گذرواژه‌ی موقت)
              */
             must_change_password?: boolean;
+        };
+        Verify: {
+            org_name: string;
+            logo_url: string;
+            document_type: string;
+            number: string;
+            /** Format: date */
+            issued_on: string | null;
+            validity: string;
+            validity_label: string;
+            limitation: string;
         };
         ViewableForm: {
             readonly id: number;
@@ -12871,6 +13066,117 @@ export interface operations {
             };
         };
     };
+    public_document_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                subject_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentQr"];
+                };
+            };
+        };
+    };
+    public_document_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                subject_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentQr"];
+                };
+            };
+        };
+    };
+    public_document_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                subject_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_track_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TrackInputRequest"];
+                "multipart/form-data": components["schemas"]["TrackInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Track"];
+                };
+            };
+        };
+    };
+    public_verify_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Verify"];
+                };
+            };
+        };
+    };
     settings_list: {
         parameters: {
             query?: never;
@@ -14349,6 +14655,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RequestTrack"];
+                };
+            };
+        };
+    };
+    workflow_requests_tracking_code_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description یک مقداد عدد یکتا که این درخواست را شناسایی میکند. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingCode"];
                 };
             };
         };

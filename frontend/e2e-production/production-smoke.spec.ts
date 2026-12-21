@@ -83,7 +83,7 @@ test("ثبت درخواست و تأیید مدیر روی بیلد تولید ب
   await call(page, "PATCH", `/api/forms/versions/${form.draft_version}/`, { definition: { sections: [{ id: "s", fields }] } })
   await call(page, "POST", `/api/forms/versions/${form.draft_version}/publish/`)
   const title = `درخواست دود تولید ${Date.now()}`
-  const process = await call(page, "POST", "/api/workflow/processes/", { code: unique("smoke").replace(/_/g, "-"), title, form: form.id, start_by_everyone: true })
+  const process = await call(page, "POST", "/api/workflow/processes/", { code: unique("smoke").replace(/_/g, "-"), title, form: form.id, start_by_everyone: true, public_tracking: true })
   await call(page, "PATCH", `/api/workflow/versions/${process.draft_version}/`, { bpmn: bpmn(boss.id) })
   await call(page, "POST", `/api/workflow/versions/${process.draft_version}/publish/`)
 
@@ -99,6 +99,10 @@ test("ثبت درخواست و تأیید مدیر روی بیلد تولید ب
   await page.getByRole("button", { name: "ثبت نهایی" }).click()
   await page.getByRole("dialog", { name: "مرور و تأیید نهایی" }).getByRole("button", { name: /^تأیید و (ثبت|ذخیره)$/ }).click()
   await expect(page.getByRole("status").filter({ hasText: "ثبت شد" })).toBeVisible()
+  // کد پیگیری عمومی در صفحه‌ی تأیید (6.9)
+  const confirmation = await page.getByRole("status").filter({ hasText: "ثبت شد" }).innerText()
+  const trackingCode = confirmation.match(/[0-9A-Z]{4}(?:-[0-9A-Z]{4}){4}/)?.[0]
+  expect(trackingCode).toBeTruthy()
 
   // تأیید مدیر در کارتابل از UI.
   const bossContext = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 1366, height: 768 } })
@@ -124,6 +128,34 @@ test("ثبت درخواست و تأیید مدیر روی بیلد تولید ب
   await bossPage.getByRole("alertdialog").getByRole("button", { name: "ثبت «تأیید»" }).click()
   await expect(bossPage.getByText("«تأیید» برای «تأیید مدیر» ثبت شد.")).toBeVisible()
   await bossContext.close()
+
+  // صفحه‌های عمومی 6.9 زیر همان CSP: پیگیری بی ورود، QR روی چاپ و اصالت سند.
+  const system = await call(page, "GET", "/api/settings/system/")
+  await call(page, "PUT", "/api/settings/system/", { ...system, public_doc_request: true })
+  const messaging = await call(page, "GET", "/api/settings/messaging/")
+  await call(page, "PUT", "/api/settings/messaging/", { ...messaging, site_url: "https://nikyar.example.ir" })
+  const mine = await call(page, "GET", "/api/workflow/requests/")
+  const requestId = (mine.results ?? mine).find((r: { process_title: string }) => r.process_title === title).id
+  const qr = await call(page, "GET", `/api/public/document/request/${requestId}/`)
+  expect(qr.url).toContain("https://nikyar.example.ir/verify/")
+  await page.goto(`/print/requests/${requestId}`)
+  await expect(page.getByRole("img", { name: "کد QR اصالت سند" })).toBeVisible()
+  await expect(page.getByText(qr.url)).toBeVisible()
+
+  const publicContext = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } })
+  const publicPage = await publicContext.newPage()
+  watch(publicPage)
+  await publicPage.goto("/track")
+  await expect(publicPage.getByRole("heading", { level: 1, name: "پیگیری درخواست" })).toBeVisible()
+  await publicPage.getByLabel("کد پیگیری").fill(trackingCode!)
+  await publicPage.getByRole("button", { name: "پیگیری" }).click()
+  await expect(publicPage.getByText("پایان‌یافته")).toBeVisible()
+  await expect(publicPage.getByText("میز اداری")).toHaveCount(0)
+  await publicPage.goto(`/verify/${qr.url.split("/verify/")[1]}`)
+  await expect(publicPage.getByRole("heading", { level: 1, name: "اصالت سند" })).toBeVisible()
+  await expect(publicPage.getByText("معتبر", { exact: true })).toBeVisible()
+  await expect(publicPage.getByText(/اصل بودن کاغذ/)).toBeVisible()
+  await publicContext.close()
 
   // هیچ خطای eval/CSP در کنسول هیچ‌کدام از دو کاربر نیست.
   expect(errors.filter((e) => /eval|Content Security Policy|unsafe-eval/i.test(e))).toEqual([])

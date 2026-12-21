@@ -40,6 +40,11 @@ class TestSystem:
             "two_factor": "off",
             "two_factor_roles": [],
             "password_reset_sms": True,
+            "public_code_days": 90,
+            "public_fail_limit": 20,
+            "public_doc_request": False,
+            "public_doc_submission": False,
+            "public_doc_letter": False,
         }
         r = api.put(SYSTEM, {"session_hours": 0, "quick_link_days": 31}, format="json")
         assert r.status_code == 400

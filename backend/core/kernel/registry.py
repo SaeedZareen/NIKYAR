@@ -18,6 +18,7 @@
     nikyar_file_owners = [FileOwnerSpec(owner_type="warehouse_item_extra", model="warehouse.Item", json_field="extra",
                                         custom_fields_code="warehouse-item", can_access="modules.warehouse.file_access.can_access")]
     nikyar_enum_overrides = {"ItemStatusEnum": "modules.warehouse.models.Item.Status"}
+    nikyar_public_documents = [PublicDocumentSpec(code="letter", title="نامه‌ی پرسنلی", provider="modules.warehouse.public_docs.letter")]
     nikyar_api_prefix = "warehouse"  # اختیاری؛ پیش‌فرض برچسب برنامه است
 
 فهرست کامل مجوزها از همین‌جا ساخته می‌شود و نقش‌ها فقط مجوزهای ثبت‌شده را می‌پذیرند. قرارداد در
@@ -251,6 +252,25 @@ class FileOwnerSpec:
 
 
 @dataclass(frozen=True)
+class PublicDocumentSpec:
+    """
+    نوع سند ماژول برای اصالت QR (6.9)؛ provider مسیر تابع (subject_id, user=None) -> dict | None است:
+    با user فقط سندی که کاربر می‌بیند (برای برگه‌ی چاپ)، بی user وجود و اعتبار سند (صفحه‌ی عمومی).
+    خروجی {doc_type، number، issued_on، module، valid} است؛ متن سند و نام صاحبش هرگز در آن نیست.
+    ماژول خارج از لایسنس از مسیر عمومی هم دیده نمی‌شود.
+    """
+
+    code: str
+    title: str
+    provider: str
+
+    def provider_fn(self):
+        from django.utils.module_loading import import_string
+
+        return import_string(self.provider)
+
+
+@dataclass(frozen=True)
 class PermissionGroup:
     app_label: str
     title: str
@@ -392,3 +412,7 @@ def file_access_checkers() -> list[tuple[str, str | None]]:
 def enum_overrides() -> dict[str, str]:
     """نام enum سند API ← مسیر انتخاب‌های مدل؛ هر ماژول enum خودش را اعلام می‌کند، نه تنظیمات هسته."""
     return {name: path for config in apps.get_app_configs() for name, path in getattr(config, "nikyar_enum_overrides", {}).items()}
+
+
+def public_documents() -> dict[str, PublicDocumentSpec]:
+    return {spec.code: spec for config in apps.get_app_configs() for spec in getattr(config, "nikyar_public_documents", [])}

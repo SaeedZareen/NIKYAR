@@ -47,6 +47,12 @@ class SystemSettings(serializers.Serializer):
     )
     two_factor_roles = serializers.ListField(label="نقش‌های نیازمند رمز دوم", child=serializers.IntegerField(), default=list)
     password_reset_sms = serializers.BooleanField(label="فراموشی گذرواژه با کد پیامکی", default=True)
+    # پیگیری و اصالت عمومی (6.9): هر دو پیش‌فرض خاموش؛ پیگیری برای هر فرایند جدا روشن می‌شود
+    public_code_days = count_field("اعتبار کد پیگیری پس از پایان درخواست (روز)", 90, 1, 3650, "روز")
+    public_fail_limit = count_field("سقف تلاش ناموفق صفحه‌ی عمومی در ۱۰ دقیقه از هر نشانی", 20, 3, 1000, "بار")
+    public_doc_request = serializers.BooleanField(label="QR اصالت روی چاپ درخواست", default=False)
+    public_doc_submission = serializers.BooleanField(label="QR اصالت روی چاپ ثبت فرم", default=False)
+    public_doc_letter = serializers.BooleanField(label="QR اصالت روی نامه‌ی پرسنلی", default=False)
 
     def validate(self, attrs):
         from core.messaging.service import available

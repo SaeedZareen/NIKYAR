@@ -85,6 +85,7 @@ def _check_registry(configs) -> list:
         ("nikyar_role_slots", "جایگاه‌های نقش"),
         ("nikyar_ready_processes", "فرایندهای آماده"),
         ("nikyar_custom_fields", "فیلدهای دلخواه"),
+        ("nikyar_public_documents", "سندهای عمومی"),
     ]:
         _duplicates(errors, kind, [(spec.code, label(c)) for spec, c in _specs(configs, attr)])
     _duplicates(errors, "نقش‌های آماده", [(spec.name, label(c)) for spec, c in _specs(configs, "nikyar_ready_roles")])
@@ -126,6 +127,8 @@ def _check_registry(configs) -> list:
         _check_ref(errors, spec.serializer, f"بخش تنظیمات «{spec.code}» ({label(config)})")
     for spec, config in _specs(configs, "nikyar_record_sources"):
         _check_ref(errors, spec.provider, f"منبع ارجاع «{spec.code}» ({label(config)})")
+    for spec, config in _specs(configs, "nikyar_public_documents"):
+        _check_ref(errors, spec.provider, f"سند عمومی «{spec.code}» ({label(config)})")
     for spec, config in _specs(configs, "nikyar_profile_values"):
         _check_ref(errors, spec.resolve, f"مقدار پروفایل «{spec.code}» ({label(config)})")
     for spec, config in _specs(configs, "nikyar_role_slots"):

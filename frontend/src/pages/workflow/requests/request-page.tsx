@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Link, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Ban, Printer } from "lucide-react"
+import { Ban, Copy, Printer, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 import { useTheme } from "@/components/theme-provider"
 import { REQUEST_TONES, REQUESTS_KEY } from "@/app/workflow"
@@ -112,6 +112,9 @@ function RequestView({ data, queryKey }: { data: Track; queryKey: unknown[] }) {
           </ul>
         )}
       </Section>
+      {data.public_tracking.enabled && data.public_tracking.code && (
+        <PublicTrackingSection data={data} queryKey={queryKey} />
+      )}
       {data.can_manage && <ManageSection data={data} queryKey={queryKey} />}
       <Section title="نمودار فرایند" description="مرحله‌های انجام‌شده سبز و مرحله‌ی فعلی با رنگ اصلی و کادر ضخیم نشان داده می‌شوند." contentClassName="p-0">
         <ProcessCanvas key={resolvedTheme} xml={data.bpmn} readOnly problems={{}} highlights={{ done: data.done, active: data.active }} label="نمودار درخواست" className="h-80" />
@@ -140,5 +143,47 @@ function RequestView({ data, queryKey }: { data: Track; queryKey: unknown[] }) {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+/** کد پیگیری عمومی متقاضی (6.9): دیدن، کپی و صدور دوباره؛ کد قبلی با صدور تازه باطل می‌شود. */
+function PublicTrackingSection({ data, queryKey }: { data: Track; queryKey: unknown[] }) {
+  const qc = useQueryClient()
+  const state = data.public_tracking
+  const reissue = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/workflow/requests/{id}/tracking-code/", { params: { path: { id: data.id } } })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey })
+      toast.success("کد پیگیری تازه صادر شد؛ کد قبلی دیگر کار نمی‌کند.")
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  })
+  return (
+    <Section
+      title="پیگیری عمومی"
+      description="با این کد، بدون ورود به سامانه، فقط وضعیت کلی درخواست در صفحه‌ی «پیگیری درخواست» دیده می‌شود؛ نام و اطلاعات فرم و مرحله دیده نمی‌شود."
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span dir="ltr" className="rounded-md border bg-muted px-3 py-1.5 font-bold tracking-widest">
+          {state.code}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void navigator.clipboard?.writeText(state.code)
+            toast.success("کد پیگیری کپی شد.")
+          }}
+        >
+          <Copy /> کپی
+        </Button>
+        <Button variant="outline" size="sm" disabled={reissue.isPending} onClick={() => reissue.mutate()}>
+          <RefreshCw /> صدور کد تازه
+        </Button>
+        {state.expires_at && (
+          <span className="text-2xs text-muted-foreground tabular-nums">اعتبار کد تا {formatDateTime(state.expires_at)}</span>
+        )}
+      </div>
+    </Section>
   )
 }

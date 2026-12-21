@@ -11,6 +11,7 @@ from core.kernel.registry import (
     NotificationKind,
     NumberingSpec,
     ProfileValue,
+    PublicDocumentSpec,
     ReadyProcess,
     ReadyRole,
     RoleSlot,
@@ -33,6 +34,9 @@ class HrConfig(AppConfig):
     nikyar_module = ModuleSpec(
         code="hr", title="پرونده‌ی پرسنلی", description="پرونده‌ی کامل کارکنان، سوابق، فیلدهای دلخواه، ورود از اکسل، گزارش نیروی انسانی و فرایندهای پرسنلی."
     )
+    nikyar_public_documents = [
+        PublicDocumentSpec(code="letter", title="نامه‌ی پرسنلی", provider="modules.hr.public_docs.letter_document"),
+    ]
     nikyar_permissions = {
         "hr.view": "دیدن پرونده‌های پرسنلی",
         "hr.manage": "ثبت و ویرایش پرونده‌های پرسنلی",

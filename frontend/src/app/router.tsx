@@ -12,6 +12,8 @@ const LoginPage = lazy(() => import("@/pages/login-page"))
 const SetupPage = lazy(() => import("@/pages/setup-page"))
 const ForgotPasswordPage = lazy(() => import("@/pages/forgot-password-page"))
 const QuickActionPage = lazy(() => import("@/pages/quick-action-page"))
+const PublicTrackPage = lazy(() => import("@/pages/public-track-page"))
+const PublicVerifyPage = lazy(() => import("@/pages/public-verify-page"))
 const HomePage = lazy(() => import("@/pages/home-page"))
 const NotificationsPage = lazy(() => import("@/pages/notifications-page"))
 const FormsPage = lazy(() => import("@/pages/forms/forms-page"))
@@ -73,6 +75,9 @@ export const router = createBrowserRouter([
   { path: "forgot-password", element: page(<ForgotPasswordPage />), errorElement: <RouteError /> },
   // پیوند «تأیید با یک کلیک» ایمیل، بی ورود (نشانه‌ی یک‌بارمصرف)
   { path: "quick/:token", element: page(<QuickActionPage />), errorElement: <RouteError /> },
+  // پیگیری عمومی درخواست و اصالت سند چاپی، بی ورود (6.9)
+  { path: "track", element: page(<PublicTrackPage />), errorElement: <RouteError /> },
+  { path: "verify/:token", element: page(<PublicVerifyPage />), errorElement: <RouteError /> },
   {
     element: <RequireAuth />,
     errorElement: <RouteError />,

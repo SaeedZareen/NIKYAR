@@ -2,8 +2,10 @@ import { useParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { SUBMISSIONS_KEY } from "@/app/forms"
 import type { FormDefinition } from "@/components/form-renderer/definition"
+import { useDocumentQr } from "@/app/public-document"
+import { DocumentQr } from "@/components/document-qr"
 import { PrintHeader, PrintSheet } from "@/components/print-sheet"
-import { api, unwrap } from "@/lib/api/client"
+import { api, unwrap, type Schemas } from "@/lib/api/client"
 import { fileUrl } from "@/lib/files"
 import { toFaDigits } from "@/lib/format"
 import { formatDateTime } from "@/lib/jalali"
@@ -21,15 +23,16 @@ function signatureOf(s: SubmissionDetail): string | null {
 export default function SubmissionPrintPage() {
   const id = useParams().id ?? ""
   const query = useQuery({ queryKey: [...SUBMISSIONS_KEY, "detail", id], queryFn: () => unwrap(api.GET("/api/forms/submissions/{id}/", { params: { path: { id: Number(id) } } })) })
+  const qr = useDocumentQr("submission", id)
   const s = query.data
   return (
-    <PrintSheet ready={!!s} error={query.error} loadingLabel="چاپ ثبت" title={s ? `${s.form_title}${s.number ? ` ${toFaDigits(s.number)}` : ""}` : undefined}>
-      {(printedAt) => s && <SubmissionSheet s={s} printedAt={printedAt} />}
+    <PrintSheet ready={!!s && !qr.isPending} error={query.error} loadingLabel="چاپ ثبت" title={s ? `${s.form_title}${s.number ? ` ${toFaDigits(s.number)}` : ""}` : undefined}>
+      {(printedAt) => s && <SubmissionSheet s={s} printedAt={printedAt} qr={qr.data} />}
     </PrintSheet>
   )
 }
 
-function SubmissionSheet({ s, printedAt }: { s: SubmissionDetail; printedAt: string }) {
+function SubmissionSheet({ s, printedAt, qr }: { s: SubmissionDetail; printedAt: string; qr?: Schemas["DocumentQr"] }) {
   const signature = signatureOf(s)
   return (
     <>
@@ -45,6 +48,7 @@ function SubmissionSheet({ s, printedAt }: { s: SubmissionDetail; printedAt: str
           ))}
       </dl>
       <SubmissionSummary submission={s} />
+      <DocumentQr url={qr?.url} reason={qr?.reason} />
       <footer className="mt-6 flex items-end justify-between gap-6 break-inside-avoid">
         <span className="text-2xs text-muted-foreground">چاپ‌شده در {printedAt}</span>
         <div className="flex w-48 flex-col items-center gap-1 text-xs">

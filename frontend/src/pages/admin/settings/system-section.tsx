@@ -13,7 +13,7 @@ import { countRule } from "./count-rule"
 import { SettingsForm, SettingsLoader, UnitInput, type SectionInfo } from "./settings-form"
 
 type System = Schemas["SystemSettings"]
-type Name = Exclude<keyof System, "password_mixed" | "two_factor" | "two_factor_roles" | "password_reset_sms">
+type Name = Exclude<keyof System, "password_mixed" | "two_factor" | "two_factor_roles" | "password_reset_sms" | "public_doc_request" | "public_doc_submission" | "public_doc_letter">
 const KEY = ["settings", "system"]
 
 const LABELS: Record<keyof System, string> = {
@@ -36,6 +36,11 @@ const LABELS: Record<keyof System, string> = {
   two_factor: "رمز دوم پیامکی",
   two_factor_roles: "نقش‌های نیازمند رمز دوم",
   password_reset_sms: "فراموشی گذرواژه با کد پیامکی",
+  public_code_days: "اعتبار کد پیگیری پس از پایان درخواست",
+  public_fail_limit: "سقف تلاش ناموفق صفحه‌ی عمومی در ۱۰ دقیقه",
+  public_doc_request: "QR اصالت روی چاپ درخواست",
+  public_doc_submission: "QR اصالت روی چاپ ثبت فرم",
+  public_doc_letter: "QR اصالت روی نامه‌ی پرسنلی",
 }
 /** بازه، واحد و راهنمای هر مقدار (همان بازه‌های سرور). */
 const FIELDS: { name: Name; low: number; high: number; unit: string; help: string }[] = [
@@ -54,6 +59,8 @@ const FIELDS: { name: Name; low: number; high: number; unit: string; help: strin
   { name: "lockout_attempts", low: 0, high: 100, unit: "بار", help: "پس از این تعداد ورود ناموفق پیاپی، حساب برای «مدت قفل» بسته می‌شود و به کاربر اعلان می‌رود؛ مدیر سامانه در «کاربران» آن را زودتر باز می‌کند. صفر یعنی خاموش." },
   { name: "lockout_minutes", low: 1, high: 1440, unit: "دقیقه", help: "مدتی که حساب پس از تلاش‌های ناموفق قفل می‌ماند." },
   { name: "idle_minutes", low: 0, high: 1440, unit: "دقیقه", help: "اگر کاربر این مدت کاری نکند (کلید، کلیک)، یک دقیقه پیش از آن هشدار می‌بیند و سپس خارج می‌شود. صفر یعنی خاموش." },
+  { name: "public_code_days", low: 1, high: 3650, unit: "روز", help: "کد پیگیری عمومی پس از پایان درخواست این مدت کار می‌کند؛ درخواست در جریان منقضی نمی‌شود. پیگیری هر فرایند در مشخصات همان فرایند روشن می‌شود و پیش‌فرض خاموش است." },
+  { name: "public_fail_limit", low: 3, high: 1000, unit: "بار", help: "فقط تلاش ناموفق صفحه‌ی پیگیری و اصالت از یک نشانی شبکه در ۱۰ دقیقه شمرده می‌شود (در یک ساعت پنج برابر آن)؛ کد معتبر به‌علت تلاش دیگران قفل نمی‌شود." },
 ]
 const schema = z.object({
   ...(Object.fromEntries(FIELDS.map((f) => [f.name, countRule(LABELS[f.name], f.low, f.high, f.unit)])) as Record<Name, ReturnType<typeof countRule>>),
@@ -61,6 +68,9 @@ const schema = z.object({
   two_factor: z.enum(["off", "roles", "all"]),
   two_factor_roles: z.array(z.number()),
   password_reset_sms: z.boolean(),
+  public_doc_request: z.boolean(),
+  public_doc_submission: z.boolean(),
+  public_doc_letter: z.boolean(),
 })
 const toForm = (d: System) => ({
   ...(Object.fromEntries(FIELDS.map((f) => [f.name, String(d[f.name])])) as Record<Name, string>),
@@ -68,6 +78,9 @@ const toForm = (d: System) => ({
   two_factor: d.two_factor,
   two_factor_roles: d.two_factor_roles,
   password_reset_sms: d.password_reset_sms,
+  public_doc_request: d.public_doc_request,
+  public_doc_submission: d.public_doc_submission,
+  public_doc_letter: d.public_doc_letter,
 })
 
 export function SystemSection({ section }: { section: SectionInfo }) {
@@ -95,7 +108,7 @@ function SystemForm({ section, data }: { section: SectionInfo; data: System }) {
   const onSubmit = form.handleSubmit(async (v) => {
     try {
       const counts = Object.fromEntries(FIELDS.map((f) => [f.name, Number(v[f.name])])) as Record<Name, number>
-      await save.mutateAsync({ ...counts, password_mixed: v.password_mixed, two_factor: v.two_factor, two_factor_roles: v.two_factor_roles, password_reset_sms: v.password_reset_sms })
+      await save.mutateAsync({ ...counts, password_mixed: v.password_mixed, two_factor: v.two_factor, two_factor_roles: v.two_factor_roles, password_reset_sms: v.password_reset_sms, public_doc_request: v.public_doc_request, public_doc_submission: v.public_doc_submission, public_doc_letter: v.public_doc_letter })
     } catch (e) {
       applyServerErrors(form, e)
     }
@@ -182,6 +195,21 @@ function SystemForm({ section, data }: { section: SectionInfo; data: System }) {
           </div>
         )}
       />
+      {(["public_doc_request", "public_doc_submission", "public_doc_letter"] as const).map((name) => (
+        <FormField
+          key={name}
+          control={form.control}
+          name={name}
+          label={LABELS[name]}
+          description="روی برگه‌ی چاپ QR اصالت می‌آید و هر کس کاغذ را دارد بدون ورود فقط نوع و شماره و تاریخ و وضعیت اعتبار سند را می‌بیند؛ متن و نام صاحب سند دیده نمی‌شود. QR فقط وقتی «نشانی سامانه» در «پیامک و ایمیل» نشانی عمومی HTTPS باشد چاپ می‌شود. این کد ثبت سند در سامانه را نشان می‌دهد، نه اصل بودن کاغذ را."
+          render={({ field, id }) => (
+            <div className="flex min-h-7 items-center gap-2">
+              <Switch id={id} checked={field.value} onCheckedChange={field.onChange} />
+              <span className="text-xs text-muted-foreground">{field.value ? "روشن" : "خاموش"}</span>
+            </div>
+          )}
+        />
+      ))}
     </SettingsForm>
   )
 }
